@@ -352,7 +352,7 @@ async function saveAnswer() {
   if (!q || !S.admin || !sb) return;
   const btn = $("aSave"), msg = $("aMsg"), text = $("aText").value.trim();
   btn.disabled = true; msg.style.color = "var(--muted)"; msg.textContent = "保存中...";
-  const { data, error } = await sb.functions.invoke("save-answer", { body: { page_id: q.id, answer: text } });
+  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { page_id: q.id, answer: text } });
   if (error || !(data && data.ok)) {
     let reason = "";
     try {
