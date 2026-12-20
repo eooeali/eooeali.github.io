@@ -115,6 +115,14 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .card-list .frame-footer{margin-top:5px}
 .card-list .react-btn{padding:3px 8px}
 .foot-cat{margin-left:6px;font-size:10px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.24)}
+.foot-left{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;flex:1}
+.foot-cat{margin-left:0}
+.foot-tag{background:transparent;border:1px solid rgba(255,255,255,.75)}
+.admin-editor{margin-top:14px;padding:12px;background:var(--coral-soft);border-radius:12px}
+.admin-editor label{display:block;font-size:11px;font-weight:800;color:var(--coral-dark);margin-bottom:6px}
+.search-input{width:100%;margin-bottom:8px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--text);font-size:16px;font-family:inherit;padding:8px 14px;outline:none;-webkit-appearance:none;appearance:none}
+.search-input:focus{border-color:var(--coral)}
+.result-count{font-size:11px;color:var(--muted);margin:0 0 10px;text-align:right}
 </style>
 </head>
 <body>
@@ -131,8 +139,10 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
     <button class="tab-btn" data-tab="popular">人気順</button>
     <button class="tab-btn" data-tab="ask">ありりあ答えて</button>
   </nav>
+  <input class="search-input" id="searchInput" type="search" enterkeyhint="search" placeholder="🔍 タイトル・本文から検索（スペースで複数語）" />
   <select class="month-select" id="monthSelect" aria-label="月で絞り込み"></select>
   <div class="chips" id="catChips"></div>
+  <p class="result-count hidden" id="resultCount"></p>
   <main class="card-list" id="cardList"><p class="notice">読み込み中...</p></main>
   <div class="pagination" id="pagination"></div>
 </div>
@@ -166,8 +176,8 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ★ Supabaseの Project Settings → API でコピーした値に置き換えてください
-const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
-const SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
+const SUPABASE_URL = "https://euhrffnnuftzxvrazlhp.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_";
 
 const PER_PAGE = 7;
 const $ = id => document.getElementById(id);
@@ -175,7 +185,7 @@ const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const S = {
-  tab: "newest", cat: "", month: "", page: 1, admin: false, active: null,
+  tab: "newest", cat: "", month: "", search: "", page: 1, admin: false, active: null,
   q: [], counts: {}, ccount: {}, ng: [],
   mine: JSON.parse(localStorage.getItem("ariria_mine") || "{}") // この端末で押したリアクション
 };
@@ -210,12 +220,24 @@ async function load() {
     (r.data || []).forEach(x => S.counts[x.question_id] = x);
     (c.data || []).forEach(x => S.ccount[x.question_id] = (S.ccount[x.question_id] || 0) + 1);
     S.ng = (n.data || []).map(x => x.word);
+    applyAnswerOverrides();
   }
   render();
 }
 
 function filtered() {
   let l = S.q.filter(q => (!S.cat || q.category === S.cat) && (!S.month || (q.createdAt || "").startsWith(S.month)));
+  const terms = S.search.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length) {
+    const ngWords = S.admin ? [] : S.ng.map(w => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+    const ngRe = ngWords.length ? new RegExp(ngWords.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi") : null;
+    l = l.filter(q => {
+      let t = (q.title || "") + " " + (q.text || "");
+      if (ngRe) t = t.replace(ngRe, m => "*".repeat(m.length));
+      t = t.normalize("NFKC").toLowerCase();
+      return terms.every(w => t.includes(w));
+    });
+  }
   if (S.tab === "ask") l = l.filter(q => (q.tag || "").startsWith("ありりあ答えて"));
   const byDate = (a, b) => b.createdAt.localeCompare(a.createdAt);
   return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b) : byDate);
@@ -272,17 +294,19 @@ function pageList(cur, total) {
 
 function renderList() {
   const all = filtered();
+  const rc = $("resultCount");
+  rc.classList.toggle("hidden", !(S.search || S.cat || S.month));
+  rc.textContent = all.length.toLocaleString("ja-JP") + "件";
   const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
   if (S.page > pages) S.page = pages;
   const start = (S.page - 1) * PER_PAGE;
   $("cardList").innerHTML = all.length ? all.slice(start, start + PER_PAGE).map((q, i) => {
     const m = S.mine[q.id] || {};
     return `<article class="peing-frame" data-id="${esc(q.id)}">
-      <div class="card-top-meta">${rankBadge(start + i + 1)}<span class="sender-tag">${esc(q.tag)}</span>
-        ${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>
+      ${(rankBadge(start + i + 1) || q.answer) ? `<div class="card-top-meta">${rankBadge(start + i + 1)}${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>` : ""}
       <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}
         </div>
-      <div class="frame-footer"><span class="box-label">💬 ${S.ccount[q.id] || 0}件${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}</span>
+      <div class="frame-footer"><div class="foot-left"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}${q.tag ? `<span class="foot-cat foot-tag">${esc(q.tag)}</span>` : ""}</div>
         <div class="reactions">
           <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(q.id)}" type="button">♥ ${likes(q)}</button>
           <button class="react-btn dislike ${m.dislike ? "active" : ""}" data-react="dislike" data-id="${esc(q.id)}" type="button">👎 ${dislikes(q)}</button>
@@ -312,6 +336,37 @@ function closeLb(fromPop) {
   if (!fromPop && history.state && history.state.lb) history.back();
 }
 
+// 保存したコメントは、次の同期でJSONに入るまで、この端末(管理者)の表示に反映しておく
+function applyAnswerOverrides() {
+  if (!S.admin) return;
+  const o = JSON.parse(localStorage.getItem("ariria_ans") || "{}");
+  S.q.forEach(q => {
+    if (!(q.id in o)) return;
+    if ((q.answer || "") === o[q.id]) delete o[q.id]; else q.answer = o[q.id];
+  });
+  localStorage.setItem("ariria_ans", JSON.stringify(o));
+}
+
+async function saveAnswer() {
+  const q = S.q.find(x => x.id === S.active);
+  if (!q || !S.admin || !sb) return;
+  const btn = $("aSave"), msg = $("aMsg"), text = $("aText").value.trim();
+  btn.disabled = true; msg.style.color = "var(--muted)"; msg.textContent = "保存中...";
+  const { data, error } = await sb.functions.invoke("save-answer", { body: { page_id: q.id, answer: text } });
+  if (error || !(data && data.ok)) {
+    let reason = "";
+    try { reason = (await error.context.json()).error || ""; } catch {}
+    btn.disabled = false; msg.style.color = "#dc2626";
+    msg.textContent = "保存できませんでした" + (reason ? "：" + reason : "。設定を確認してください。");
+    return;
+  }
+  q.answer = text;
+  const o = JSON.parse(localStorage.getItem("ariria_ans") || "{}");
+  o[q.id] = text; localStorage.setItem("ariria_ans", JSON.stringify(o));
+  openDetail(q.id); renderList();
+  $("aMsg").style.color = "#059669"; $("aMsg").textContent = "Notionに保存しました。";
+}
+
 async function react(id, kind) {
   if (!sb) return alert("Supabaseが未設定のため、リアクションは使えません。");
   const m = S.mine[id] = S.mine[id] || {};
@@ -326,10 +381,12 @@ async function react(id, kind) {
 
 async function openDetail(id, keepScroll) {
   const q = S.q.find(x => x.id === id); if (!q) return;
+  const same = S.active === id;
   S.active = id;
+  const draft = same && $("aText") ? $("aText").value : null;
   const m = S.mine[id] || {};
   const box = $("detailContent");
-  const prev = $("commentList") ? $("commentList").innerHTML : "";
+  const prev = same && $("commentList") ? $("commentList").innerHTML : "";
   box.innerHTML = `<div class="peing-frame" style="cursor:default">
       <div class="card-top-meta"><span class="detail-timestamp">${esc(q.createdAt)}</span><span class="sender-tag">${esc(q.tag)}</span>
         ${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>
@@ -341,6 +398,10 @@ async function openDetail(id, keepScroll) {
           <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(id)}" type="button">♥ ${likes(q)}</button>
           <button class="react-btn dislike ${m.dislike ? "active" : ""}" data-react="dislike" data-id="${esc(id)}" type="button">👎 ${dislikes(q)}</button>
         </div></div></div>
+    ${S.admin ? `<div class="admin-editor"><label for="aText">ありりあのコメント（Notionの「コメント」列に保存されます）</label>
+      <textarea class="textarea" id="aText" rows="4" placeholder="コメントを入力...（空にして保存すると消えます）">${esc(draft ?? q.answer ?? "")}</textarea>
+      <div class="btn-row"><button class="btn-primary" id="aSave" type="button">Notionに保存</button></div>
+      <p class="form-msg" id="aMsg"></p></div>` : ""}
     <div class="comments-section">
       <h3 class="comments-heading">みんなのコメント</h3>
       <div id="commentList">${prev || `<p class="sub">読み込み中...</p>`}</div>
@@ -380,6 +441,7 @@ document.addEventListener("click", async e => {
   const close = t.closest("[data-close]");
   if (close) { $(close.dataset.close).classList.add("hidden"); if (close.dataset.close === "detailOverlay") S.active = null; return; }
   if (t.classList.contains("overlay")) { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
+  if (t.closest("#aSave")) return saveAnswer();
   const lb = t.closest("[data-lb]"); if (lb) return openLb(lb.dataset.lb);
   if (t.closest("[data-lbclose]") || t.id === "lightbox") return closeLb(false);
   const r = t.closest("[data-react]"); if (r) return react(r.dataset.id, r.dataset.react);
@@ -427,6 +489,11 @@ window.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(false)
 window.addEventListener("popstate", () => { if (lbOpen) closeLb(true); });
 
 $("monthSelect").onchange = e => { S.month = e.target.value; S.page = 1; renderList(); };
+let searchTimer;
+$("searchInput").addEventListener("input", e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { S.search = e.target.value; S.page = 1; renderList(); }, 200);
+});
 
 load();
 </script>
