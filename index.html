@@ -176,8 +176,8 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ★ Supabaseの Project Settings → API でコピーした値に置き換えてください
-const SUPABASE_URL = "https://euhrffnnuftzxvrazlhp.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_";
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
 
 const PER_PAGE = 7;
 const $ = id => document.getElementById(id);
@@ -355,7 +355,10 @@ async function saveAnswer() {
   const { data, error } = await sb.functions.invoke("save-answer", { body: { page_id: q.id, answer: text } });
   if (error || !(data && data.ok)) {
     let reason = "";
-    try { reason = (await error.context.json()).error || ""; } catch {}
+    try {
+      const r = error.context, j = await r.json();
+      reason = (j.error || j.message || "") + (r.status ? " [" + r.status + "]" : "");
+    } catch { reason = (error && error.message) || ""; }
     btn.disabled = false; msg.style.color = "#dc2626";
     msg.textContent = "保存できませんでした" + (reason ? "：" + reason : "。設定を確認してください。");
     return;
