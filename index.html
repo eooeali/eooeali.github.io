@@ -101,6 +101,20 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .page-btn{min-width:30px;height:32px;padding:0 6px}
 .page-gap{width:14px;text-align:center;color:var(--muted);font-size:12px}
 .month-select{width:100%;margin-bottom:10px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--text);font-size:16px;font-weight:700;font-family:inherit;padding:7px 14px;outline:none}
+/* タグは右寄せ、回答済みバッジは左 */
+.sender-tag{order:1;margin-left:auto}
+.answered-badge{margin-left:0}
+/* 一覧のカードをコンパクトに */
+.card-list{gap:9px}
+.card-list .peing-frame{padding:8px 8px 7px;border-radius:14px}
+.card-list .card-top-meta{margin-bottom:5px;min-height:20px}
+.card-list .peing-white{padding:9px 11px 8px;border-radius:10px}
+.card-list .q-text{font-size:12.5px;line-height:1.5}
+.card-list .q-title{margin:0 0 3px;font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-list .thumb-row{margin-top:7px}
+.card-list .frame-footer{margin-top:5px}
+.card-list .react-btn{padding:3px 8px}
+.foot-cat{margin-left:6px;font-size:10px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.24)}
 </style>
 </head>
 <body>
@@ -266,9 +280,9 @@ function renderList() {
     return `<article class="peing-frame" data-id="${esc(q.id)}">
       <div class="card-top-meta">${rankBadge(start + i + 1)}<span class="sender-tag">${esc(q.tag)}</span>
         ${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>
-      <div class="peing-white"><p class="q-text ${q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}
-        ${q.category ? `<span class="cat-label">${esc(q.category)}</span>` : ""}</div>
-      <div class="frame-footer"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>
+      <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}
+        </div>
+      <div class="frame-footer"><span class="box-label">💬 ${S.ccount[q.id] || 0}件${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}</span>
         <div class="reactions">
           <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(q.id)}" type="button">♥ ${likes(q)}</button>
           <button class="react-btn dislike ${m.dislike ? "active" : ""}" data-react="dislike" data-id="${esc(q.id)}" type="button">👎 ${dislikes(q)}</button>
