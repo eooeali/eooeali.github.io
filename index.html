@@ -97,6 +97,9 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .answer-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
 .answer-head .answer-box-title{margin:0}
 .ans-av{width:24px;height:24px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;overflow:hidden;flex-shrink:0}
+.pagination{gap:4px;flex-wrap:nowrap}
+.page-btn{min-width:30px;height:32px;padding:0 6px}
+.page-gap{width:14px;text-align:center;color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
@@ -233,6 +236,14 @@ function rankBadge(rank) {
   return `<span class="rank-badge ${cls}">${rank === 1 ? "👑 " : rank === 3 ? "🥉 " : ""}${rank}位</span>`;
 }
 
+// ページ番号の並べ方: 常に最大でも「‹ 1 … 4 5 6 … 20 ›」の幅に収める
+function pageList(cur, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  if (cur <= 3) return [1, 2, 3, 4, "…", total];
+  if (cur >= total - 2) return [1, "…", total - 3, total - 2, total - 1, total];
+  return [1, "…", cur - 1, cur, cur + 1, "…", total];
+}
+
 function renderList() {
   const all = filtered();
   const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
@@ -254,7 +265,7 @@ function renderList() {
 
   $("pagination").innerHTML = pages < 2 ? "" :
     `<button class="page-btn" ${S.page === 1 ? "disabled" : ""} data-page="${S.page - 1}" type="button">‹</button>` +
-    Array.from({ length: pages }, (_, i) => `<button class="page-btn ${i + 1 === S.page ? "active" : ""}" data-page="${i + 1}" type="button">${i + 1}</button>`).join("") +
+    pageList(S.page, pages).map(n => n === "…" ? `<span class="page-gap">…</span>` : `<button class="page-btn ${n === S.page ? "active" : ""}" data-page="${n}" type="button">${n}</button>`).join("") +
     `<button class="page-btn" ${S.page === pages ? "disabled" : ""} data-page="${S.page + 1}" type="button">›</button>`;
 }
 
