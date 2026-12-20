@@ -197,7 +197,7 @@ async function load() {
 
 function filtered() {
   let l = S.q.filter(q => !S.cat || q.category === S.cat);
-  if (S.tab === "ask") l = l.filter(q => q.tag === "ありりあ答えて");
+  if (S.tab === "ask") l = l.filter(q => (q.tag || "").startsWith("ありりあ答えて"));
   const byDate = (a, b) => b.createdAt.localeCompare(a.createdAt);
   return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b) : byDate);
 }
