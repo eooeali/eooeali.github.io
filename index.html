@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=390, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ありりあ闇鍋眉唾質問箱 アーカイブ</title>
+<link rel="icon" href="icon.png" />
+<style>
+:root{--coral:#f27f6f;--coral-dark:#e06a59;--coral-soft:#fff1ef;--text:#2b2220;--muted:#6b7280;--border:#ececec;--track:#f3f4f6;--ng-bg:#fee2e2;--ng-text:#b91c1c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;line-height:1.5;min-height:100vh}
+.app{max-width:390px;margin:0 auto;min-height:100vh;padding:16px 12px 92px}
+.hidden{display:none!important}
+.header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex-shrink:0}
+.brand-title{font-size:16px;font-weight:800;margin:0}
+.brand-sub{font-size:11px;color:var(--muted);margin:0}
+.header-actions{display:flex;gap:6px}
+.pill-btn{border:1px solid var(--border);background:#fff;color:var(--text);font-size:11px;font-weight:700;padding:6px 9px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.pill-btn.admin{background:var(--coral-soft);border-color:var(--coral);color:var(--coral-dark)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--track);padding:4px;border-radius:999px;margin-bottom:12px}
+.tab-btn{border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:700;padding:8px 4px;border-radius:999px;cursor:pointer}
+.tab-btn.active{background:var(--coral);color:#fff;box-shadow:0 2px 6px rgba(242,127,111,.35)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
+.chip{flex-shrink:0;border:1px solid var(--border);background:#fff;color:var(--muted);font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;cursor:pointer}
+.chip.active{background:var(--coral-soft);border-color:var(--coral);color:var(--coral-dark)}
+.card-list{display:flex;flex-direction:column;gap:14px}
+.notice{font-size:12px;color:var(--muted);text-align:center;margin:24px 0}
+.peing-frame{background:var(--coral);border-radius:18px;padding:11px 11px 10px;cursor:pointer}
+.peing-frame:active{transform:scale(.99)}
+.card-top-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:8px;min-height:22px}
+.rank-badge{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rank-1{background:linear-gradient(135deg,#fde047,#f59e0b);color:#451a03}
+.rank-2{background:linear-gradient(135deg,#f1f5f9,#cbd5e1);color:#1e293b}
+.rank-3{background:linear-gradient(135deg,#fed7aa,#d97706);color:#431407}
+.rank-other{background:#fff;color:var(--coral-dark)}
+.sender-tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.24);color:#fff}
+.answered-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;padding:2px 8px 2px 3px;border-radius:999px;background:#fff;color:var(--coral-dark);margin-left:auto}
+.mini-av{width:16px;height:16px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:9px}
+.peing-white{background:#fff;border-radius:12px;padding:13px 13px 12px}
+.q-text{margin:0;font-size:13.5px;font-weight:600;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.q-text.centered{text-align:center}
+.cat-label{display:inline-block;margin-top:10px;font-size:10.5px;font-weight:700;color:var(--coral-dark);background:var(--coral-soft);padding:2px 8px;border-radius:999px}
+.answer-box{margin-top:12px;padding:10px 12px;background:var(--coral-soft);border-left:3px solid var(--coral);border-radius:8px;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+.answer-box-title{font-size:10.5px;font-weight:800;color:var(--coral-dark);margin-bottom:4px}
+.frame-footer{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:0 2px}
+.box-label{color:rgba(255,255,255,.95);font-size:11px;font-weight:700}
+.reactions{display:flex;gap:6px}
+.react-btn{border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.95);color:var(--muted);font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer}
+.react-btn.like.active{background:#fff1f2;border-color:#fb7185;color:#e11d48}
+.react-btn.dislike.active{background:#f1f5f9;border-color:#cbd5e1;color:#64748b}
+.ng-highlight{background:var(--ng-bg);color:var(--ng-text);border-bottom:1.5px dashed #ef4444;border-radius:4px;padding:0 2px;font-weight:700}
+.pagination{display:flex;justify-content:center;gap:6px;margin-top:20px}
+.page-btn{min-width:32px;height:32px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
+.page-btn.active{background:var(--coral);border-color:var(--coral);color:#fff}
+.page-btn:disabled{opacity:.4;cursor:default}
+.floating-login{position:fixed;right:14px;bottom:14px;z-index:30;border:1px solid var(--border);background:rgba(255,255,255,.95);color:var(--muted);font-size:11px;font-weight:700;padding:8px 13px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:390px;max-height:90vh;overflow-y:auto;background:#fff;border-radius:20px 20px 0 0;padding:16px 13px 28px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.sheet-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheet-title{font-size:15px;font-weight:800;margin:0}
+.close-btn{border:none;background:var(--track);width:30px;height:30px;border-radius:50%;font-size:16px;font-weight:700;cursor:pointer}
+.detail-timestamp{color:#fff;font-size:11.5px;font-weight:700}
+.comments-section{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.comments-heading{font-size:13px;font-weight:800;margin:0 0 10px}
+.comment-item{background:#f9fafb;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.comment-meta{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-bottom:4px;gap:6px}
+.comment-author{font-weight:700;color:var(--text)}
+.comment-ip{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--ng-text);background:var(--ng-bg);padding:1px 6px;border-radius:999px}
+.comment-body{font-size:12.5px;margin:0;white-space:pre-wrap;word-break:break-word}
+.comment-del-btn{border:none;background:transparent;color:#dc2626;font-size:10.5px;font-weight:700;cursor:pointer;padding:0}
+.comment-form{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.form-msg{font-size:11.5px;color:#dc2626;margin:6px 0 0;min-height:16px}
+.sub{font-size:12px;color:var(--muted);margin:0 0 10px}
+.textarea,.input{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:9px 10px;font-size:16px;font-family:inherit;outline:none;background:#fff}
+.textarea:focus,.input:focus{border-color:var(--coral)}
+.btn-row{display:flex;gap:8px;margin-top:8px}
+.btn-primary{flex:1;border:none;background:var(--coral);color:#fff;font-size:12.5px;font-weight:800;padding:10px 12px;border-radius:10px;cursor:pointer}
+.btn-primary:disabled{opacity:.5}
+.chip-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.ng-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ng-bg);color:var(--ng-text);font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px}
+.ng-chip button{border:none;background:transparent;color:var(--ng-text);font-size:14px;font-weight:800;padding:0;cursor:pointer}
+.thumb-row{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.thumb-wrap{position:relative;width:44px;height:44px;border-radius:8px;overflow:hidden;cursor:zoom-in;flex-shrink:0}
+.thumb-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-more{position:absolute;inset:0;background:rgba(0,0,0,.52);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.q-title{margin:0 0 6px;font-size:14.5px;font-weight:800;line-height:1.4;word-break:break-word}
+.detail-images{display:flex;gap:8px;overflow-x:auto;margin-top:10px}
+.detail-images img{width:120px;height:120px;object-fit:cover;border-radius:10px;flex-shrink:0;cursor:zoom-in}
+.lightbox{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+.lightbox img{max-width:100%;max-height:82vh;border-radius:10px;object-fit:contain}
+.lightbox-close{position:fixed;top:16px;right:16px;z-index:85;border:none;background:#fff;color:#111827;font-size:12.5px;font-weight:800;padding:8px 14px;border-radius:999px;cursor:pointer}
+.avatar{overflow:hidden}
+.avatar img,.mini-av img,.ans-av img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.mini-av{overflow:hidden}
+.answer-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.answer-head .answer-box-title{margin:0}
+.ans-av{width:24px;height:24px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;overflow:hidden;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="brand">
+      <div class="avatar"><img src="icon.png" alt="" onerror="this.replaceWith('あ')" /></div>
+      <div><h1 class="brand-title">ありりあ闇鍋眉唾質問箱</h1><p class="brand-sub">アーカイブ</p></div>
+    </div>
+    <div class="header-actions" id="headerActions"></div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button class="tab-btn active" data-tab="newest">新着</button>
+    <button class="tab-btn" data-tab="popular">人気順</button>
+    <button class="tab-btn" data-tab="ask">ありりあ答えて</button>
+  </nav>
+  <div class="chips" id="catChips"></div>
+  <main class="card-list" id="cardList"><p class="notice">読み込み中...</p></main>
+  <div class="pagination" id="pagination"></div>
+</div>
+<button class="floating-login" id="loginBtn" type="button">ログイン</button>
+
+<div class="overlay hidden" id="detailOverlay"><div class="sheet">
+  <div class="sheet-header"><h2 class="sheet-title">質問の詳細</h2><button class="close-btn" data-close="detailOverlay" type="button">×</button></div>
+  <div id="detailContent"></div>
+</div></div>
+
+<div class="overlay hidden" id="loginOverlay"><div class="sheet">
+  <div class="sheet-header"><h2 class="sheet-title">ありりあモード ログイン</h2><button class="close-btn" data-close="loginOverlay" type="button">×</button></div>
+  <form id="loginForm" style="display:flex;flex-direction:column;gap:8px">
+    <input class="input" id="loginEmail" type="email" placeholder="メールアドレス" autocomplete="username" required />
+    <input class="input" id="loginPass" type="password" placeholder="パスワード" autocomplete="current-password" required />
+    <p class="form-msg" id="loginError"></p>
+    <button class="btn-primary" type="submit">ログイン</button>
+  </form>
+</div></div>
+
+<div class="overlay hidden" id="ngOverlay"><div class="sheet">
+  <div class="sheet-header"><h2 class="sheet-title">NGワード管理</h2><button class="close-btn" data-close="ngOverlay" type="button">×</button></div>
+  <p class="sub">通常表示は文字数分の <strong>*</strong> で伏字、ありりあモード中は赤ハイライトで元の文字を確認できます。</p>
+  <textarea class="textarea" id="ngInput" rows="2" placeholder="カンマ・スペース・改行区切りで一括追加"></textarea>
+  <div class="btn-row"><button class="btn-primary" id="ngAddBtn" type="button">NGワードを追加</button></div>
+  <div class="chip-list" id="ngChipList"></div>
+</div></div>
+
+<div class="lightbox hidden" id="lightbox"><button class="lightbox-close" data-lbclose type="button">× 閉じる</button><img id="lbImg" src="" alt="拡大画像" /></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ★ Supabaseの Project Settings → API でコピーした値に置き換えてください
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
+
+const PER_PAGE = 7;
+const $ = id => document.getElementById(id);
+const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const S = {
+  tab: "newest", cat: "", page: 1, admin: false, active: null,
+  q: [], counts: {}, ccount: {}, ng: [],
+  mine: JSON.parse(localStorage.getItem("ariria_mine") || "{}") // この端末で押したリアクション
+};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const likes = q => (S.counts[q.id] || {}).likes || 0;
+const dislikes = q => (S.counts[q.id] || {}).dislikes || 0;
+
+function fmt(text) {
+  const safe = esc(text);
+  const words = S.ng.map(w => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!words.length) return safe;
+  const re = new RegExp("(" + words.map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+  return safe.replace(re, m => S.admin ? `<span class="ng-highlight" title="NGワード">${m}</span>` : "*".repeat(m.length));
+}
+
+async function load() {
+  try {
+    S.q = await (await fetch("data/questions.json", { cache: "no-store" })).json();
+  } catch {
+    $("cardList").innerHTML = `<p class="notice">質問データを読み込めませんでした。data/questions.json を確認してください。</p>`;
+    return;
+  }
+  if (sb) {
+    const { data } = await sb.auth.getSession();
+    S.admin = !!data.session;
+    const [r, c, n] = await Promise.all([
+      sb.from("reactions").select("*"),
+      sb.from("comments").select("question_id"),
+      sb.from("ng_words").select("word")
+    ]);
+    (r.data || []).forEach(x => S.counts[x.question_id] = x);
+    (c.data || []).forEach(x => S.ccount[x.question_id] = (S.ccount[x.question_id] || 0) + 1);
+    S.ng = (n.data || []).map(x => x.word);
+  }
+  render();
+}
+
+function filtered() {
+  let l = S.q.filter(q => !S.cat || q.category === S.cat);
+  if (S.tab === "ask") l = l.filter(q => q.tag === "ありりあ答えて");
+  const byDate = (a, b) => b.createdAt.localeCompare(a.createdAt);
+  return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b) : byDate);
+}
+
+function render() {
+  renderHeader(); renderChips(); renderList();
+}
+
+function renderHeader() {
+  $("loginBtn").classList.toggle("hidden", S.admin);
+  $("headerActions").innerHTML = S.admin
+    ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
+    : "";
+  if (S.admin) {
+    $("ngOpen").onclick = () => { renderNg(); $("ngOverlay").classList.remove("hidden"); };
+    $("logout").onclick = async () => {
+      if (!confirm("ありりあモードをログアウトしますか？")) return;
+      await sb.auth.signOut(); S.admin = false; render();
+    };
+  }
+}
+
+function renderChips() {
+  const cats = [...new Set(S.q.map(q => q.category).filter(Boolean))];
+  $("catChips").innerHTML = cats.length
+    ? [""].concat(cats).map(c => `<button class="chip ${c === S.cat ? "active" : ""}" data-cat="${esc(c)}" type="button">${c ? esc(c) : "すべて"}</button>`).join("")
+    : "";
+}
+
+function rankBadge(rank) {
+  if (S.tab !== "popular" || rank > 10) return "";
+  const cls = rank <= 3 ? `rank-${rank}` : "rank-other";
+  return `<span class="rank-badge ${cls}">${rank === 1 ? "👑 " : rank === 3 ? "🥉 " : ""}${rank}位</span>`;
+}
+
+function renderList() {
+  const all = filtered();
+  const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  if (S.page > pages) S.page = pages;
+  const start = (S.page - 1) * PER_PAGE;
+  $("cardList").innerHTML = all.length ? all.slice(start, start + PER_PAGE).map((q, i) => {
+    const m = S.mine[q.id] || {};
+    return `<article class="peing-frame" data-id="${esc(q.id)}">
+      <div class="card-top-meta">${rankBadge(start + i + 1)}<span class="sender-tag">${esc(q.tag)}</span>
+        ${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>
+      <div class="peing-white"><p class="q-text ${q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}
+        ${q.category ? `<span class="cat-label">${esc(q.category)}</span>` : ""}</div>
+      <div class="frame-footer"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>
+        <div class="reactions">
+          <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(q.id)}" type="button">♥ ${likes(q)}</button>
+          <button class="react-btn dislike ${m.dislike ? "active" : ""}" data-react="dislike" data-id="${esc(q.id)}" type="button">👎 ${dislikes(q)}</button>
+        </div></div></article>`;
+  }).join("") : `<p class="notice">該当する質問はありません。</p>`;
+
+  $("pagination").innerHTML = pages < 2 ? "" :
+    `<button class="page-btn" ${S.page === 1 ? "disabled" : ""} data-page="${S.page - 1}" type="button">‹</button>` +
+    Array.from({ length: pages }, (_, i) => `<button class="page-btn ${i + 1 === S.page ? "active" : ""}" data-page="${i + 1}" type="button">${i + 1}</button>`).join("") +
+    `<button class="page-btn" ${S.page === pages ? "disabled" : ""} data-page="${S.page + 1}" type="button">›</button>`;
+}
+
+// 管理人の丸アイコン(admin-icon.png)。画像がなければ「あ」を表示
+const AV = `<img src="admin-icon.png" alt="" onerror="this.replaceWith('あ')" />`;
+const imgs = q => q.images || [];
+const thumbs = q => imgs(q).length ? `<div class="thumb-row">${imgs(q).slice(0, 3).map((s, i) => `<div class="thumb-wrap" data-lb="${esc(s)}"><img src="${esc(s)}" alt="添付画像${i + 1}" loading="lazy" />${i === 2 && imgs(q).length > 3 ? `<div class="thumb-more">+${imgs(q).length - 3}</div>` : ""}</div>`).join("")}</div>` : "";
+const gallery = q => imgs(q).length ? `<div class="detail-images">${imgs(q).map((s, i) => `<img src="${esc(s)}" alt="添付画像${i + 1}" data-lb="${esc(s)}" />`).join("")}</div>` : "";
+
+let lbOpen = false;
+function openLb(src) {
+  $("lbImg").src = src; $("lightbox").classList.remove("hidden");
+  if (!lbOpen) { lbOpen = true; history.pushState({ lb: true }, ""); }
+}
+function closeLb(fromPop) {
+  if (!lbOpen) return;
+  lbOpen = false; $("lightbox").classList.add("hidden"); $("lbImg").src = "";
+  if (!fromPop && history.state && history.state.lb) history.back();
+}
+
+async function react(id, kind) {
+  if (!sb) return alert("Supabaseが未設定のため、リアクションは使えません。");
+  const m = S.mine[id] = S.mine[id] || {};
+  const on = !m[kind];
+  m[kind] = on;
+  const c = S.counts[id] = S.counts[id] || { question_id: id, likes: 0, dislikes: 0 };
+  c[kind === "like" ? "likes" : "dislikes"] = Math.max(0, c[kind === "like" ? "likes" : "dislikes"] + (on ? 1 : -1));
+  localStorage.setItem("ariria_mine", JSON.stringify(S.mine));
+  renderList(); if (S.active) openDetail(S.active, true);
+  await sb.rpc("react", { qid: id, kind, delta: on ? 1 : -1 });
+}
+
+async function openDetail(id, keepScroll) {
+  const q = S.q.find(x => x.id === id); if (!q) return;
+  S.active = id;
+  const m = S.mine[id] || {};
+  const box = $("detailContent");
+  const prev = $("commentList") ? $("commentList").innerHTML : "";
+  box.innerHTML = `<div class="peing-frame" style="cursor:default">
+      <div class="card-top-meta"><span class="detail-timestamp">${esc(q.createdAt)}</span><span class="sender-tag">${esc(q.tag)}</span>
+        ${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>
+      <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text">${fmt(q.text)}</p>${gallery(q)}
+        ${q.category ? `<span class="cat-label">${esc(q.category)}</span>` : ""}
+        ${q.answer ? `<div class="answer-box"><div class="answer-head"><span class="ans-av">${AV}</span><span class="answer-box-title">ありりあからのコメント</span></div>${fmt(q.answer)}</div>` : ""}</div>
+      <div class="frame-footer"><span class="box-label">💬 ${S.ccount[id] || 0}件</span>
+        <div class="reactions">
+          <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(id)}" type="button">♥ ${likes(q)}</button>
+          <button class="react-btn dislike ${m.dislike ? "active" : ""}" data-react="dislike" data-id="${esc(id)}" type="button">👎 ${dislikes(q)}</button>
+        </div></div></div>
+    <div class="comments-section">
+      <h3 class="comments-heading">みんなのコメント</h3>
+      <div id="commentList">${prev || `<p class="sub">読み込み中...</p>`}</div>
+      ${sb ? `<form class="comment-form" id="commentForm">
+        <input class="input" id="cAuthor" maxlength="20" placeholder="ニックネーム（空欄で匿名）" />
+        <textarea class="textarea" id="cBody" rows="2" maxlength="300" placeholder="コメントを書く..." required></textarea>
+        <button class="btn-primary" id="cSubmit" type="submit">コメントを投稿</button>
+        <p class="form-msg" id="cMsg"></p></form>` : `<p class="sub">コメント機能は準備中です。</p>`}
+    </div>`;
+  $("detailOverlay").classList.remove("hidden");
+  if (sb) loadComments(id);
+}
+
+async function loadComments(id) {
+  const cols = S.admin ? "*" : "id,author,body,created_at";
+  const { data, error } = await sb.from("comments").select(cols).eq("question_id", id).order("created_at");
+  if (S.active !== id) return;
+  const list = data || [];
+  S.ccount[id] = list.length;
+  $("commentList").innerHTML = error ? `<p class="sub">コメントを読み込めませんでした。</p>` : list.length ? list.map(c => `
+    <div class="comment-item"><div class="comment-meta">
+      <span><span class="comment-author">${esc(c.author)}</span> ・ ${new Date(c.created_at).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</span>
+      ${S.admin ? `<span><span class="comment-ip">IP: ${esc(c.ip || "不明")}</span> <button class="comment-del-btn" data-del="${c.id}" type="button">削除</button></span>` : ""}
+    </div><p class="comment-body">${fmt(c.body)}</p></div>`).join("") : `<p class="sub">まだコメントはありません。</p>`;
+  renderList();
+}
+
+function renderNg() {
+  $("ngChipList").innerHTML = S.ng.length
+    ? S.ng.map(w => `<span class="ng-chip">${esc(w)}<button type="button" data-del-ng="${esc(w)}" aria-label="削除">×</button></span>`).join("")
+    : `<p class="sub">登録されているNGワードはありません。</p>`;
+}
+
+// ---- イベント ----
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const close = t.closest("[data-close]");
+  if (close) { $(close.dataset.close).classList.add("hidden"); if (close.dataset.close === "detailOverlay") S.active = null; return; }
+  if (t.classList.contains("overlay")) { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
+  const lb = t.closest("[data-lb]"); if (lb) return openLb(lb.dataset.lb);
+  if (t.closest("[data-lbclose]") || t.id === "lightbox") return closeLb(false);
+  const r = t.closest("[data-react]"); if (r) return react(r.dataset.id, r.dataset.react);
+  const tab = t.closest(".tab-btn");
+  if (tab) { document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === tab)); S.tab = tab.dataset.tab; S.page = 1; return renderList(); }
+  const chip = t.closest("[data-cat]"); if (chip) { S.cat = chip.dataset.cat; S.page = 1; renderChips(); return renderList(); }
+  const pg = t.closest("[data-page]");
+  if (pg) { S.page = +pg.dataset.page; renderList(); return window.scrollTo({ top: 0, behavior: "smooth" }); }
+  const del = t.closest("[data-del]");
+  if (del && S.admin && confirm("このコメントを削除しますか？")) { await sb.from("comments").delete().eq("id", del.dataset.del); return loadComments(S.active); }
+  const dng = t.closest("[data-del-ng]");
+  if (dng && S.admin) { await sb.from("ng_words").delete().eq("word", dng.dataset.delNg); S.ng = S.ng.filter(w => w !== dng.dataset.delNg); renderNg(); return render(); }
+  const card = t.closest(".peing-frame[data-id]"); if (card) openDetail(card.dataset.id);
+});
+
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (e.target.id === "commentForm") {
+    const btn = $("cSubmit"), body = $("cBody").value.trim(); if (!body) return;
+    btn.disabled = true; $("cMsg").textContent = "";
+    const { error } = await sb.from("comments").insert({ question_id: S.active, author: $("cAuthor").value.trim() || "匿名", body });
+    btn.disabled = false;
+    if (error) return $("cMsg").textContent = error.message.includes("rate limit") ? "連続投稿はしばらく待ってからお願いします。" : "投稿できませんでした。時間をおいて試してください。";
+    $("cBody").value = ""; loadComments(S.active);
+  }
+  if (e.target.id === "loginForm") {
+    if (!sb) return $("loginError").textContent = "Supabaseが未設定です。";
+    const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
+    if (error) return $("loginError").textContent = "メールアドレスまたはパスワードが違います。";
+    S.admin = true; $("loginOverlay").classList.add("hidden"); $("loginPass").value = ""; render();
+  }
+});
+
+$("loginBtn").onclick = () => { $("loginError").textContent = ""; $("loginOverlay").classList.remove("hidden"); };
+
+$("ngAddBtn").onclick = async () => {
+  const words = $("ngInput").value.split(/[\s,、]+/).map(s => s.trim()).filter(w => w && !S.ng.includes(w));
+  if (!words.length) return;
+  const { error } = await sb.from("ng_words").insert(words.map(word => ({ word })));
+  if (error) return alert("追加できませんでした。");
+  S.ng.push(...words); $("ngInput").value = ""; renderNg(); render();
+};
+
+window.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(false); });
+window.addEventListener("popstate", () => { if (lbOpen) closeLb(true); });
+
+load();
+</script>
+</body>
+</html>
