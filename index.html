@@ -100,6 +100,7 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .pagination{gap:4px;flex-wrap:nowrap}
 .page-btn{min-width:30px;height:32px;padding:0 6px}
 .page-gap{width:14px;text-align:center;color:var(--muted);font-size:12px}
+.month-select{width:100%;margin-bottom:10px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--text);font-size:16px;font-weight:700;font-family:inherit;padding:7px 14px;outline:none}
 </style>
 </head>
 <body>
@@ -116,6 +117,7 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
     <button class="tab-btn" data-tab="popular">人気順</button>
     <button class="tab-btn" data-tab="ask">ありりあ答えて</button>
   </nav>
+  <select class="month-select" id="monthSelect" aria-label="月で絞り込み"></select>
   <div class="chips" id="catChips"></div>
   <main class="card-list" id="cardList"><p class="notice">読み込み中...</p></main>
   <div class="pagination" id="pagination"></div>
@@ -159,7 +161,7 @@ const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const S = {
-  tab: "newest", cat: "", page: 1, admin: false, active: null,
+  tab: "newest", cat: "", month: "", page: 1, admin: false, active: null,
   q: [], counts: {}, ccount: {}, ng: [],
   mine: JSON.parse(localStorage.getItem("ariria_mine") || "{}") // この端末で押したリアクション
 };
@@ -199,14 +201,14 @@ async function load() {
 }
 
 function filtered() {
-  let l = S.q.filter(q => !S.cat || q.category === S.cat);
+  let l = S.q.filter(q => (!S.cat || q.category === S.cat) && (!S.month || (q.createdAt || "").startsWith(S.month)));
   if (S.tab === "ask") l = l.filter(q => (q.tag || "").startsWith("ありりあ答えて"));
   const byDate = (a, b) => b.createdAt.localeCompare(a.createdAt);
   return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b) : byDate);
 }
 
 function render() {
-  renderHeader(); renderChips(); renderList();
+  renderHeader(); renderMonths(); renderChips(); renderList();
 }
 
 function renderHeader() {
@@ -221,6 +223,16 @@ function renderHeader() {
       await sb.auth.signOut(); S.admin = false; render();
     };
   }
+}
+
+function renderMonths() {
+  const sel = $("monthSelect");
+  const counts = {};
+  S.q.forEach(q => { const m = (q.createdAt || "").slice(0, 7); if (m) counts[m] = (counts[m] || 0) + 1; });
+  const months = Object.keys(counts).sort().reverse();
+  sel.innerHTML = `<option value="">すべての期間</option>` + months.map(m =>
+    `<option value="${m}" ${m === S.month ? "selected" : ""}>${m.replace("/", "年")}月（${counts[m]}件）</option>`).join("");
+  sel.classList.toggle("hidden", !months.length);
 }
 
 function renderChips() {
@@ -399,6 +411,8 @@ $("ngAddBtn").onclick = async () => {
 
 window.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(false); });
 window.addEventListener("popstate", () => { if (lbOpen) closeLb(true); });
+
+$("monthSelect").onchange = e => { S.month = e.target.value; S.page = 1; renderList(); };
 
 load();
 </script>
