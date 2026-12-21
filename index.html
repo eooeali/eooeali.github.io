@@ -473,7 +473,7 @@ async function openDetail(id, keepScroll) {
 }
 
 async function loadComments(id) {
-  const cols = S.admin ? "*" : "id,author,body,created_at";
+  const cols = "id,author,body,created_at";
   const { data, error } = await sb.from("comments").select(cols).eq("question_id", id).order("created_at");
   if (S.active !== id) return;
   const list = data || [];
@@ -481,7 +481,7 @@ async function loadComments(id) {
   $("commentList").innerHTML = error ? `<p class="sub">コメントを読み込めませんでした。</p>` : list.length ? list.map(c => `
     <div class="comment-item"><div class="comment-meta">
       <span><span class="comment-author">${esc(c.author)}</span> ・ ${new Date(c.created_at).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</span>
-      ${S.admin ? `<span><span class="comment-ip">IP: ${esc(c.ip || "不明")}</span> <button class="comment-del-btn" data-del="${c.id}" type="button">削除</button></span>` : ""}
+      ${S.admin ? `<span><button class="comment-del-btn" data-del="${c.id}" type="button">削除</button></span>` : ""}
     </div><p class="comment-body">${fmt(c.body)}</p></div>`).join("") : `<p class="sub">まだコメントはありません。</p>`;
   renderList();
 }
