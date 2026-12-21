@@ -125,6 +125,16 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .result-count{font-size:11px;color:var(--muted);margin:0 0 10px;text-align:right}
 .btn-danger{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:700;padding:10px 12px;border-radius:10px;cursor:pointer}
 .react-btn.del-q{color:#dc2626}
+/* 一覧のジャンル・タグを読みやすく(白文字。「ありりあ答えてね」は白地で目立たせる) */
+.foot-cat{color:#fff;font-weight:800;font-size:10.5px;padding:2px 8px}
+.foot-tag{border:none;background:rgba(255,255,255,.24)}
+.foot-tag.ask{background:#fff;color:var(--coral-dark)}
+/* 更新ボタン */
+.title-row{display:flex;align-items:center;gap:6px}
+.refresh-btn{flex-shrink:0;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--border);background:#fff;color:var(--coral-dark);font-size:15px;line-height:1;cursor:pointer}
+.refresh-btn.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.header-actions{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
 </style>
 </head>
 <body>
@@ -132,7 +142,7 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
   <header class="header">
     <div class="brand">
       <div class="avatar"><img src="icon.png" alt="" onerror="this.replaceWith('あ')" /></div>
-      <div><h1 class="brand-title">ありりあ闇鍋眉唾質問箱</h1><p class="brand-sub">アーカイブ</p></div>
+      <div><div class="title-row"><h1 class="brand-title">ありりあ闇鍋眉唾質問箱</h1><button class="refresh-btn" id="refreshBtn" type="button" aria-label="最新の状態に更新">↻</button></div><p class="brand-sub">アーカイブ</p></div>
     </div>
     <div class="header-actions" id="headerActions"></div>
   </header>
@@ -206,7 +216,7 @@ function fmt(text) {
 
 async function load() {
   try {
-    S.q = await (await fetch("data/questions.json", { cache: "no-store" })).json();
+    S.q = await (await fetch("data/questions.json?t=" + Date.now(), { cache: "no-store" })).json();
   } catch {
     $("cardList").innerHTML = `<p class="notice">質問データを読み込めませんでした。data/questions.json を確認してください。</p>`;
     return;
@@ -214,6 +224,7 @@ async function load() {
   if (sb) {
     const { data } = await sb.auth.getSession();
     S.admin = !!data.session;
+    S.counts = {}; S.ccount = {};
     const [r, c, n] = await Promise.all([
       sb.from("reactions").select("*"),
       sb.from("comments").select("question_id"),
@@ -252,9 +263,10 @@ function render() {
 function renderHeader() {
   $("loginBtn").classList.toggle("hidden", S.admin);
   $("headerActions").innerHTML = S.admin
-    ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
+    ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn" id="syncBtn" type="button" title="Notionの最新の内容を取り込む">同期</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
     : "";
   if (S.admin) {
+    $("syncBtn").onclick = syncNow;
     $("ngOpen").onclick = () => { renderNg(); $("ngOverlay").classList.remove("hidden"); };
     $("logout").onclick = async () => {
       if (!confirm("ありりあモードをログアウトしますか？")) return;
@@ -308,7 +320,7 @@ function renderList() {
       ${(rankBadge(start + i + 1) || q.answer) ? `<div class="card-top-meta">${rankBadge(start + i + 1)}${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>` : ""}
       <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}
         </div>
-      <div class="frame-footer"><div class="foot-left"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}${q.tag ? `<span class="foot-cat foot-tag">${esc(q.tag)}</span>` : ""}</div>
+      <div class="frame-footer"><div class="foot-left"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}${q.tag ? `<span class="foot-cat foot-tag ${q.tag.startsWith("ありりあ答えて") ? "ask" : ""}">${esc(q.tag)}</span>` : ""}</div>
         <div class="reactions">
           ${S.admin ? `<button class="react-btn del-q" data-delq="${esc(q.id)}" type="button">削除</button>` : ""}
           <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(q.id)}" type="button">♥ ${likes(q)}</button>
@@ -337,6 +349,22 @@ function closeLb(fromPop) {
   if (!lbOpen) return;
   lbOpen = false; $("lightbox").classList.add("hidden"); $("lbImg").src = "";
   if (!fromPop && history.state && history.state.lb) history.back();
+}
+
+async function syncNow() {
+  const b = $("syncBtn");
+  if (!b || b.dataset.busy) return;
+  b.dataset.busy = "1"; b.textContent = "開始中...";
+  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "sync" } });
+  if (error || !(data && data.ok)) {
+    let reason = "";
+    try { const r = error.context, j = await r.json(); reason = (j.error || j.message || "") + " [" + r.status + "]"; }
+    catch { reason = (error && error.message) || ""; }
+    b.textContent = "失敗：" + reason;
+  } else {
+    b.textContent = "同期を開始（2〜3分後に↻）";
+  }
+  setTimeout(() => { delete b.dataset.busy; if (b.isConnected) b.textContent = "同期"; }, 7000);
 }
 
 function twoStep(btn, run) {
@@ -529,6 +557,15 @@ $("searchInput").addEventListener("input", e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => { S.search = e.target.value; S.page = 1; renderList(); }, 200);
 });
+
+$("refreshBtn").onclick = async () => {
+  const b = $("refreshBtn");
+  if (b.classList.contains("spin")) return;
+  b.classList.add("spin");
+  await load();
+  if (S.active) openDetail(S.active, true);
+  b.classList.remove("spin");
+};
 
 load();
 </script>
