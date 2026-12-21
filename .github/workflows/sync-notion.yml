@@ -2,11 +2,15 @@ name: Sync Notion
 
 on:
   schedule:
-    - cron: "0 * * * *"   # 毎時0分(UTC)
+    - cron: "7,22,37,52 * * * *"   # 15分おき(毎時7・22・37・52分)
   workflow_dispatch:       # 手動実行ボタン
 
 permissions:
   contents: write
+
+concurrency:
+  group: sync-notion
+  cancel-in-progress: false
 
 jobs:
   sync:
