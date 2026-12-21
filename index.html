@@ -429,7 +429,7 @@ async function openDetail(id, keepScroll) {
         </div></div></div>
     ${S.admin ? `<div class="admin-editor"><label for="aText">ありりあのコメント（Notionの「コメント」列に保存されます）</label>
       <textarea class="textarea" id="aText" rows="4" placeholder="コメントを入力...（空にして保存すると消えます）">${esc(draft ?? q.answer ?? "")}</textarea>
-      <div class="btn-row"><button class="btn-primary" id="aSave" type="button">Notionに保存</button><button class="btn-danger" data-delq="${esc(id)}" type="button">質問を削除</button></div>
+      <div class="btn-row"><button class="btn-primary" id="aSave" type="button">Notionに保存</button></div>
       <p class="form-msg" id="aMsg"></p></div>` : ""}
     <div class="comments-section">
       <h3 class="comments-heading">みんなのコメント</h3>
