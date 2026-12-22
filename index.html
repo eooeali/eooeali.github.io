@@ -138,16 +138,16 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 @keyframes spin{to{transform:rotate(360deg)}}
 .header-actions{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
 .thumb-more{top:0;left:0;right:0;bottom:0}
-.shot-overlay{position:fixed;inset:0;z-index:90;background:#fff;overflow:auto;padding:52px 0 40px}
-.shot-inner{width:390px;margin:0 auto}
-.shot-wrap{width:390px;padding:16px 12px;background:#fff}
-.shot-wrap .brand{margin-bottom:12px}
-.shot-img{display:block;width:100%;max-width:390px;border:1px solid var(--border)}
-.shot-actions{padding:0 12px}
 .tabs{grid-template-columns:repeat(4,1fr);gap:2px}
 .tab-btn{font-size:11px;padding:8px 2px}
 .post-btn{display:inline-block;background:var(--coral);color:#fff;font-size:12.5px;font-weight:800;padding:8px 14px;border-radius:999px;text-decoration:none;white-space:nowrap;box-shadow:0 3px 10px rgba(242,127,111,.45)}
 .post-btn:active{transform:scale(.97)}
+/* スクショモード: 画面の操作部品を隠して、質問と管理人コメントだけを見せる */
+body.shot-mode .header-actions,body.shot-mode .tabs,body.shot-mode .search-input,body.shot-mode .month-select,
+body.shot-mode .chips,body.shot-mode .result-count,body.shot-mode .pagination,body.shot-mode .refresh-btn,
+body.shot-mode .del-q,body.shot-mode .post-btn{display:none!important}
+body.shot-mode .peing-frame{cursor:default}
+body.shot-mode #shotBtn{opacity:.55;font-size:10px;padding:6px 10px}
 </style>
 </head>
 <body>
@@ -173,7 +173,7 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
   <div class="pagination" id="pagination"></div>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
-<button class="floating-login hidden" id="shotBtn" type="button">📷 スクショ</button>
+<button class="floating-login hidden" id="shotBtn" type="button">📷 スクショモード</button>
 
 <div class="overlay hidden" id="detailOverlay"><div class="sheet">
   <div class="sheet-header"><h2 class="sheet-title">質問の詳細</h2><button class="close-btn" data-close="detailOverlay" type="button">×</button></div>
@@ -198,8 +198,6 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
   <div class="chip-list" id="ngChipList"></div>
 </div></div>
 
-<div class="shot-overlay hidden" id="shotOverlay"><button class="lightbox-close" id="shotX" type="button">× 閉じる</button><div class="shot-inner" id="shotBody"></div></div>
-
 <div class="lightbox hidden" id="lightbox"><button class="lightbox-close" data-lbclose type="button">× 閉じる</button><img id="lbImg" src="" alt="拡大画像" /></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -214,7 +212,7 @@ const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const S = {
-  tab: "newest", cat: "", month: "", search: "", page: 1, admin: false, active: null,
+  tab: "newest", cat: "", month: "", search: "", shot: false, page: 1, admin: false, active: null,
   q: [], counts: {}, ccount: {}, ng: [],
   mine: JSON.parse(localStorage.getItem("ariria_mine") || "{}") // この端末で押したリアクション
 };
@@ -228,7 +226,7 @@ function fmt(text) {
   const words = S.ng.map(w => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
   if (!words.length) return safe;
   const re = new RegExp("(" + words.map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
-  return safe.replace(re, m => S.admin ? `<span class="ng-highlight" title="NGワード">${m}</span>` : "*".repeat(m.length));
+  return safe.replace(re, m => S.admin && !S.shot ? `<span class="ng-highlight" title="NGワード">${m}</span>` : "*".repeat(m.length));
 }
 
 async function fetchAllRows(table, cols, orderCol) {
@@ -350,7 +348,7 @@ function renderList() {
     const m = S.mine[q.id] || {};
     return `<article class="peing-frame" data-id="${esc(q.id)}">
       ${(rankBadge(start + i + 1) || q.answer) ? `<div class="card-top-meta">${rankBadge(start + i + 1)}${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>` : ""}
-      <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}
+      <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}${S.shot && q.answer ? answerBoxHtml(q) : ""}
         </div>
       <div class="frame-footer"><div class="foot-left"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}${q.tag ? `<span class="foot-cat foot-tag ${q.tag.startsWith("ありりあ答えて") ? "ask" : ""}">${esc(q.tag)}</span>` : ""}</div>
         <div class="reactions">
@@ -383,79 +381,15 @@ function closeLb(fromPop) {
   if (!fromPop && history.state && history.state.lb) history.back();
 }
 
-// ---- スクショ(今開いているページの一覧を画像にする。管理人コメント入り・NGワードは伏字) ----
-let shotUrl = "";
-function loadScript(src) {
-  return new Promise((ok, ng) => {
-    if (window.html2canvas) return ok();
-    const el = document.createElement("script");
-    el.src = src; el.onload = ok; el.onerror = () => ng(new Error("script"));
-    document.head.appendChild(el);
-  });
-}
-function fmtPublic(text) {
-  const was = S.admin; S.admin = false;
-  const r = fmt(text); S.admin = was; return r;
-}
-function closeShot() {
-  $("shotOverlay").classList.add("hidden"); $("shotBody").innerHTML = "";
-  if (shotUrl) { URL.revokeObjectURL(shotUrl); shotUrl = ""; }
-}
-async function takeShot() {
-  const box = $("shotBody"), y = window.scrollY;
-  $("shotOverlay").classList.remove("hidden");
-  box.innerHTML = `<p class="notice">画像を作っています…</p>`;
+// ---- スクショモード(画面を撮影用に整える。撮影はスマホの標準のスクショで行う) ----
+const answerBoxHtml = q => `<div class="answer-box"><div class="answer-head"><span class="ans-av">${AV}</span><span class="answer-box-title">ありりあからのコメント</span></div>${fmt(q.answer)}</div>`;
 
-  // 撮影用の見た目(管理人コメント入り・NGワードは伏字・管理用ボタンなし)
-  const wrap = document.createElement("div"); wrap.className = "shot-wrap";
-  wrap.appendChild(document.querySelector(".brand").cloneNode(true));
-  const list = $("cardList").cloneNode(true);
-  list.querySelectorAll(".ng-highlight").forEach(e => e.replaceWith("*".repeat(e.textContent.length)));
-  list.querySelectorAll(".peing-frame[data-id]").forEach(card => {
-    const q = S.q.find(x => x.id === card.dataset.id);
-    if (!q || !q.answer) return;
-    const a = document.createElement("div"); a.className = "answer-box";
-    a.innerHTML = `<div class="answer-head"><span class="ans-av">${AV}</span><span class="answer-box-title">ありりあからのコメント</span></div>${fmtPublic(q.answer)}`;
-    card.querySelector(".peing-white").appendChild(a);
-  });
-  list.querySelectorAll(".del-q").forEach(e => e.remove());
-  wrap.appendChild(list);
-  wrap.querySelectorAll(".refresh-btn").forEach(e => e.remove());
-  wrap.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
-  wrap.querySelectorAll("[data-id],[data-react],[data-delq],[data-lb]").forEach(e =>
-    ["data-id", "data-react", "data-delq", "data-lb"].forEach(a => e.removeAttribute(a)));
-
-  // ページの一番上に置く(白い撮影画面の下に隠れるので、見えません)
-  wrap.style.cssText = "position:absolute;left:0;top:0;z-index:80";
-  document.body.appendChild(wrap);
-  window.scrollTo(0, 0);
-
-  try {
-    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-    await new Promise(r => setTimeout(r, 300));
-    const canvas = await window.html2canvas(wrap, {
-      scale: 2, backgroundColor: "#ffffff", useCORS: true,
-      scrollX: 0, scrollY: 0, windowWidth: document.documentElement.clientWidth
-    });
-    const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
-    if (!blob) throw new Error("blob");
-    if (shotUrl) URL.revokeObjectURL(shotUrl);
-    shotUrl = URL.createObjectURL(blob);
-    const stamp = formatNow().replace(/[^0-9]/g, "").replace(/^(\d{8})/, "$1-");
-    const file = new File([blob], `ariria-${stamp}.png`, { type: "image/png" });
-    box.innerHTML = `<img class="shot-img" src="${shotUrl}" alt="スクリーンショット" />
-      <div class="btn-row shot-actions"><button class="btn-primary" id="shotShare" type="button">共有・保存</button></div>
-      <p class="sub" style="padding:0 12px;margin-top:8px">画像を長押しして、保存することもできます。</p>`;
-    $("shotShare").onclick = async () => {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} }
-      else { const a = document.createElement("a"); a.href = shotUrl; a.download = file.name; a.click(); }
-    };
-  } catch (err) {
-    box.innerHTML = `<p class="notice">画像を作れませんでした。<br>${esc((err && err.message) || "")}</p>`;
-  } finally {
-    wrap.remove();
-    window.scrollTo(0, y);
-  }
+function toggleShot() {
+  S.shot = !S.shot;
+  document.body.classList.toggle("shot-mode", S.shot);
+  $("shotBtn").textContent = S.shot ? "× 終了" : "📷 スクショモード";
+  window.scrollTo({ top: 0 });
+  renderList();
 }
 
 async function syncNow() {
@@ -602,6 +536,7 @@ function renderNg() {
 // ---- イベント ----
 document.addEventListener("click", async e => {
   const t = e.target;
+  if (S.shot) return;   // 撮影中は、タップしても何も起きない
   const close = t.closest("[data-close]");
   if (close) { $(close.dataset.close).classList.add("hidden"); if (close.dataset.close === "detailOverlay") S.active = null; return; }
   if (t.classList.contains("overlay")) { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
@@ -665,8 +600,7 @@ $("searchInput").addEventListener("input", e => {
   searchTimer = setTimeout(() => { S.search = e.target.value; S.page = 1; renderList(); }, 200);
 });
 
-$("shotBtn").onclick = takeShot;
-$("shotX").onclick = closeShot;
+$("shotBtn").onclick = toggleShot;
 
 $("refreshBtn").onclick = async () => {
   const b = $("refreshBtn");
