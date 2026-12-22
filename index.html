@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=390, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>ありりあ闇鍋眉唾質問箱 アーカイブ</title>
 <link rel="icon" href="icon.png" />
+<link rel="apple-touch-icon" href="icon.png" />
+<meta name="apple-mobile-web-app-title" content="ありりあ闇鍋眉唾質問箱" />
 <style>
 :root{--coral:#f27f6f;--coral-dark:#e06a59;--coral-soft:#fff1ef;--text:#2b2220;--muted:#6b7280;--border:#ececec;--track:#f3f4f6;--ng-bg:#fee2e2;--ng-text:#b91c1c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -144,6 +146,8 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .shot-actions{padding:0 12px}
 .tabs{grid-template-columns:repeat(4,1fr);gap:2px}
 .tab-btn{font-size:11px;padding:8px 2px}
+.post-btn{display:inline-block;background:var(--coral);color:#fff;font-size:12.5px;font-weight:800;padding:8px 14px;border-radius:999px;text-decoration:none;white-space:nowrap;box-shadow:0 3px 10px rgba(242,127,111,.45)}
+.post-btn:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -292,7 +296,7 @@ function renderHeader() {
   $("shotBtn").classList.toggle("hidden", !S.admin);
   $("headerActions").innerHTML = S.admin
     ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn" id="syncBtn" type="button" title="Notionの最新の内容を取り込む">同期</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
-    : "";
+    : `<a class="post-btn" href="https://eooeali.github.io/aririacom/" target="_blank" rel="noopener">✏️ 質問する</a>`;
   if (S.admin) {
     $("syncBtn").onclick = syncNow;
     $("ngOpen").onclick = () => { renderNg(); $("ngOverlay").classList.remove("hidden"); };
@@ -398,10 +402,11 @@ function closeShot() {
   if (shotUrl) { URL.revokeObjectURL(shotUrl); shotUrl = ""; }
 }
 async function takeShot() {
-  const box = $("shotBody");
+  const box = $("shotBody"), y = window.scrollY;
   $("shotOverlay").classList.remove("hidden");
   box.innerHTML = `<p class="notice">画像を作っています…</p>`;
 
+  // 撮影用の見た目(管理人コメント入り・NGワードは伏字・管理用ボタンなし)
   const wrap = document.createElement("div"); wrap.className = "shot-wrap";
   wrap.appendChild(document.querySelector(".brand").cloneNode(true));
   const list = $("cardList").cloneNode(true);
@@ -419,13 +424,22 @@ async function takeShot() {
   wrap.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
   wrap.querySelectorAll("[data-id],[data-react],[data-delq],[data-lb]").forEach(e =>
     ["data-id", "data-react", "data-delq", "data-lb"].forEach(a => e.removeAttribute(a)));
-  box.innerHTML = ""; box.appendChild(wrap);
+
+  // ページの一番上に置く(白い撮影画面の下に隠れるので、見えません)
+  wrap.style.cssText = "position:absolute;left:0;top:0;z-index:80";
+  document.body.appendChild(wrap);
+  window.scrollTo(0, 0);
 
   try {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-    await new Promise(r => setTimeout(r, 150));
-    const canvas = await window.html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    await new Promise(r => setTimeout(r, 300));
+    const canvas = await window.html2canvas(wrap, {
+      scale: 2, backgroundColor: "#ffffff", useCORS: true,
+      scrollX: 0, scrollY: 0, windowWidth: document.documentElement.clientWidth
+    });
     const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+    if (!blob) throw new Error("blob");
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
     shotUrl = URL.createObjectURL(blob);
     const stamp = formatNow().replace(/[^0-9]/g, "").replace(/^(\d{8})/, "$1-");
     const file = new File([blob], `ariria-${stamp}.png`, { type: "image/png" });
@@ -436,8 +450,11 @@ async function takeShot() {
       if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} }
       else { const a = document.createElement("a"); a.href = shotUrl; a.download = file.name; a.click(); }
     };
-  } catch {
-    box.innerHTML = `<p class="notice">画像を作れませんでした。通信状況を確認して、もう一度試してください。</p>`;
+  } catch (err) {
+    box.innerHTML = `<p class="notice">画像を作れませんでした。<br>${esc((err && err.message) || "")}</p>`;
+  } finally {
+    wrap.remove();
+    window.scrollTo(0, y);
   }
 }
 
