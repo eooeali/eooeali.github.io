@@ -148,6 +148,21 @@ body.shot-mode .chips,body.shot-mode .result-count,body.shot-mode .pagination,bo
 body.shot-mode .del-q,body.shot-mode .post-btn{display:none!important}
 body.shot-mode .peing-frame{cursor:default}
 body.shot-mode #shotBtn{opacity:.55;font-size:10px;padding:6px 10px}
+/* スクショモード: 2列(8件なら4行)に並べて、縦長になりすぎないようにする */
+body.shot-mode .app{padding:12px 8px 92px}
+body.shot-mode .card-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body.shot-mode .card-list .peing-frame{display:flex;flex-direction:column;padding:6px 6px 5px;border-radius:12px;min-width:0}
+body.shot-mode .card-list .peing-white{flex:1;padding:8px 9px 7px}
+body.shot-mode .card-list .q-text,body.shot-mode .card-list .q-title{font-size:11px;line-height:1.45}
+body.shot-mode .card-list .answer-box{margin-top:8px;padding:7px 8px;font-size:10.5px}
+body.shot-mode .card-list .answer-head{margin-bottom:4px}
+body.shot-mode .card-list .ans-av{width:18px;height:18px;font-size:10px}
+body.shot-mode .card-list .answer-box-title{font-size:9.5px}
+body.shot-mode .card-list .thumb-wrap{width:34px;height:34px}
+body.shot-mode .card-list .frame-footer{margin-top:4px}
+body.shot-mode .card-list .reactions{display:none}
+body.shot-mode .card-list .foot-cat{font-size:9px;padding:1px 6px}
+body.shot-mode .card-list .rank-badge,body.shot-mode .card-list .answered-badge{font-size:9.5px}
 </style>
 </head>
 <body>
@@ -206,7 +221,7 @@ body.shot-mode #shotBtn{opacity:.55;font-size:10px;padding:6px 10px}
 const SUPABASE_URL = "https://euhrffnnuftzxvrazlhp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_";
 
-const PER_PAGE = 7;
+const PER_PAGE = 8;
 const $ = id => document.getElementById(id);
 const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
