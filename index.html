@@ -135,9 +135,16 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
 .refresh-btn.spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .header-actions{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+.thumb-more{top:0;left:0;right:0;bottom:0}
+.shot-overlay{position:fixed;inset:0;z-index:90;background:#fff;overflow:auto;padding:52px 0 40px}
+.shot-inner{width:390px;margin:0 auto}
+.shot-wrap{width:390px;padding:16px 12px;background:#fff}
+.shot-wrap .brand{margin-bottom:12px}
+.shot-img{display:block;width:100%;max-width:390px;border:1px solid var(--border)}
+.shot-actions{padding:0 12px}
+.tabs{grid-template-columns:repeat(4,1fr);gap:2px}
+.tab-btn{font-size:11px;padding:8px 2px}
 </style>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6363626681284311"
-     crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="app">
@@ -151,6 +158,7 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
   <nav class="tabs" id="tabs">
     <button class="tab-btn active" data-tab="newest">新着</button>
     <button class="tab-btn" data-tab="popular">人気順</button>
+    <button class="tab-btn" data-tab="comments">コメント順</button>
     <button class="tab-btn" data-tab="ask">ありりあ答えて</button>
   </nav>
   <input class="search-input" id="searchInput" type="search" enterkeyhint="search" placeholder="🔍 タイトル・本文から検索（スペースで複数語）" />
@@ -161,6 +169,7 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
   <div class="pagination" id="pagination"></div>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
+<button class="floating-login hidden" id="shotBtn" type="button">📷 スクショ</button>
 
 <div class="overlay hidden" id="detailOverlay"><div class="sheet">
   <div class="sheet-header"><h2 class="sheet-title">質問の詳細</h2><button class="close-btn" data-close="detailOverlay" type="button">×</button></div>
@@ -184,6 +193,8 @@ html,body{margin:0;background:#fff;color:var(--text);font-family:-apple-system,B
   <div class="btn-row"><button class="btn-primary" id="ngAddBtn" type="button">NGワードを追加</button></div>
   <div class="chip-list" id="ngChipList"></div>
 </div></div>
+
+<div class="shot-overlay hidden" id="shotOverlay"><button class="lightbox-close" id="shotX" type="button">× 閉じる</button><div class="shot-inner" id="shotBody"></div></div>
 
 <div class="lightbox hidden" id="lightbox"><button class="lightbox-close" data-lbclose type="button">× 閉じる</button><img id="lbImg" src="" alt="拡大画像" /></div>
 
@@ -216,6 +227,17 @@ function fmt(text) {
   return safe.replace(re, m => S.admin ? `<span class="ng-highlight" title="NGワード">${m}</span>` : "*".repeat(m.length));
 }
 
+async function fetchAllRows(table, cols, orderCol) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from(table).select(cols).order(orderCol).range(from, from + 999);
+    if (error || !data) break;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
 async function load() {
   try {
     S.q = await (await fetch("data/questions.json?t=" + Date.now(), { cache: "no-store" })).json();
@@ -228,12 +250,12 @@ async function load() {
     S.admin = !!data.session;
     S.counts = {}; S.ccount = {};
     const [r, c, n] = await Promise.all([
-      sb.from("reactions").select("*"),
-      sb.from("comments").select("question_id"),
+      fetchAllRows("reactions", "*", "question_id"),
+      fetchAllRows("comments", "id,question_id", "id"),
       sb.from("ng_words").select("word")
     ]);
-    (r.data || []).forEach(x => S.counts[x.question_id] = x);
-    (c.data || []).forEach(x => S.ccount[x.question_id] = (S.ccount[x.question_id] || 0) + 1);
+    r.forEach(x => S.counts[x.question_id] = x);
+    c.forEach(x => S.ccount[x.question_id] = (S.ccount[x.question_id] || 0) + 1);
     S.ng = (n.data || []).map(x => x.word);
     applyAnswerOverrides();
   }
@@ -255,7 +277,10 @@ function filtered() {
   }
   if (S.tab === "ask") l = l.filter(q => (q.tag || "").startsWith("ありりあ答えて"));
   const byDate = (a, b) => b.createdAt.localeCompare(a.createdAt);
-  return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b) : byDate);
+  const cnt = q => S.ccount[q.id] || 0;
+  if (S.tab === "comments") l = l.filter(q => cnt(q) > 0);
+  return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b)
+    : S.tab === "comments" ? (a, b) => cnt(b) - cnt(a) || byDate(a, b) : byDate);
 }
 
 function render() {
@@ -264,6 +289,7 @@ function render() {
 
 function renderHeader() {
   $("loginBtn").classList.toggle("hidden", S.admin);
+  $("shotBtn").classList.toggle("hidden", !S.admin);
   $("headerActions").innerHTML = S.admin
     ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn" id="syncBtn" type="button" title="Notionの最新の内容を取り込む">同期</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
     : "";
@@ -295,7 +321,7 @@ function renderChips() {
 }
 
 function rankBadge(rank) {
-  if (S.tab !== "popular" || rank > 10) return "";
+  if ((S.tab !== "popular" && S.tab !== "comments") || rank > 10) return "";
   const cls = rank <= 3 ? `rank-${rank}` : "rank-other";
   return `<span class="rank-badge ${cls}">${rank === 1 ? "👑 " : rank === 3 ? "🥉 " : ""}${rank}位</span>`;
 }
@@ -351,6 +377,68 @@ function closeLb(fromPop) {
   if (!lbOpen) return;
   lbOpen = false; $("lightbox").classList.add("hidden"); $("lbImg").src = "";
   if (!fromPop && history.state && history.state.lb) history.back();
+}
+
+// ---- スクショ(今開いているページの一覧を画像にする。管理人コメント入り・NGワードは伏字) ----
+let shotUrl = "";
+function loadScript(src) {
+  return new Promise((ok, ng) => {
+    if (window.html2canvas) return ok();
+    const el = document.createElement("script");
+    el.src = src; el.onload = ok; el.onerror = () => ng(new Error("script"));
+    document.head.appendChild(el);
+  });
+}
+function fmtPublic(text) {
+  const was = S.admin; S.admin = false;
+  const r = fmt(text); S.admin = was; return r;
+}
+function closeShot() {
+  $("shotOverlay").classList.add("hidden"); $("shotBody").innerHTML = "";
+  if (shotUrl) { URL.revokeObjectURL(shotUrl); shotUrl = ""; }
+}
+async function takeShot() {
+  const box = $("shotBody");
+  $("shotOverlay").classList.remove("hidden");
+  box.innerHTML = `<p class="notice">画像を作っています…</p>`;
+
+  const wrap = document.createElement("div"); wrap.className = "shot-wrap";
+  wrap.appendChild(document.querySelector(".brand").cloneNode(true));
+  const list = $("cardList").cloneNode(true);
+  list.querySelectorAll(".ng-highlight").forEach(e => e.replaceWith("*".repeat(e.textContent.length)));
+  list.querySelectorAll(".peing-frame[data-id]").forEach(card => {
+    const q = S.q.find(x => x.id === card.dataset.id);
+    if (!q || !q.answer) return;
+    const a = document.createElement("div"); a.className = "answer-box";
+    a.innerHTML = `<div class="answer-head"><span class="ans-av">${AV}</span><span class="answer-box-title">ありりあからのコメント</span></div>${fmtPublic(q.answer)}`;
+    card.querySelector(".peing-white").appendChild(a);
+  });
+  list.querySelectorAll(".del-q").forEach(e => e.remove());
+  wrap.appendChild(list);
+  wrap.querySelectorAll(".refresh-btn").forEach(e => e.remove());
+  wrap.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+  wrap.querySelectorAll("[data-id],[data-react],[data-delq],[data-lb]").forEach(e =>
+    ["data-id", "data-react", "data-delq", "data-lb"].forEach(a => e.removeAttribute(a)));
+  box.innerHTML = ""; box.appendChild(wrap);
+
+  try {
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    await new Promise(r => setTimeout(r, 150));
+    const canvas = await window.html2canvas(wrap, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+    shotUrl = URL.createObjectURL(blob);
+    const stamp = formatNow().replace(/[^0-9]/g, "").replace(/^(\d{8})/, "$1-");
+    const file = new File([blob], `ariria-${stamp}.png`, { type: "image/png" });
+    box.innerHTML = `<img class="shot-img" src="${shotUrl}" alt="スクリーンショット" />
+      <div class="btn-row shot-actions"><button class="btn-primary" id="shotShare" type="button">共有・保存</button></div>
+      <p class="sub" style="padding:0 12px;margin-top:8px">画像を長押しして、保存することもできます。</p>`;
+    $("shotShare").onclick = async () => {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} }
+      else { const a = document.createElement("a"); a.href = shotUrl; a.download = file.name; a.click(); }
+    };
+  } catch {
+    box.innerHTML = `<p class="notice">画像を作れませんでした。通信状況を確認して、もう一度試してください。</p>`;
+  }
 }
 
 async function syncNow() {
@@ -559,6 +647,9 @@ $("searchInput").addEventListener("input", e => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => { S.search = e.target.value; S.page = 1; renderList(); }, 200);
 });
+
+$("shotBtn").onclick = takeShot;
+$("shotX").onclick = closeShot;
 
 $("refreshBtn").onclick = async () => {
   const b = $("refreshBtn");
