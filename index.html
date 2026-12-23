@@ -147,22 +147,9 @@ body.shot-mode .header-actions,body.shot-mode .tabs,body.shot-mode .search-input
 body.shot-mode .chips,body.shot-mode .result-count,body.shot-mode .pagination,body.shot-mode .refresh-btn,
 body.shot-mode .del-q,body.shot-mode .post-btn{display:none!important}
 body.shot-mode .peing-frame{cursor:default}
-body.shot-mode #shotBtn{opacity:.55;font-size:10px;padding:6px 10px}
-/* スクショモード: 2列(8件なら4行)に並べて、縦長になりすぎないようにする */
-body.shot-mode .app{padding:12px 8px 92px}
-body.shot-mode .card-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-body.shot-mode .card-list .peing-frame{display:flex;flex-direction:column;padding:6px 6px 5px;border-radius:12px;min-width:0}
-body.shot-mode .card-list .peing-white{flex:1;padding:8px 9px 7px}
-body.shot-mode .card-list .q-text,body.shot-mode .card-list .q-title{font-size:11px;line-height:1.45}
-body.shot-mode .card-list .answer-box{margin-top:8px;padding:7px 8px;font-size:10.5px}
-body.shot-mode .card-list .answer-head{margin-bottom:4px}
-body.shot-mode .card-list .ans-av{width:18px;height:18px;font-size:10px}
-body.shot-mode .card-list .answer-box-title{font-size:9.5px}
-body.shot-mode .card-list .thumb-wrap{width:34px;height:34px}
-body.shot-mode .card-list .frame-footer{margin-top:4px}
-body.shot-mode .card-list .reactions{display:none}
-body.shot-mode .card-list .foot-cat{font-size:9px;padding:1px 6px}
-body.shot-mode .card-list .rank-badge,body.shot-mode .card-list .answered-badge{font-size:9.5px}
+#shotExit{opacity:.55;font-size:10px;padding:6px 10px}
+.shot-fab{position:fixed;right:14px;bottom:14px;z-index:30;display:flex;gap:6px}
+.shot-fab-btn{border:1px solid var(--border);background:rgba(255,255,255,.95);color:var(--coral-dark);font-size:12px;font-weight:800;padding:8px 13px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
 </style>
 </head>
 <body>
@@ -188,7 +175,8 @@ body.shot-mode .card-list .rank-badge,body.shot-mode .card-list .answered-badge{
   <div class="pagination" id="pagination"></div>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
-<button class="floating-login hidden" id="shotBtn" type="button">📷 スクショモード</button>
+<div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="shotBtn1" type="button" title="今のページの前半4件">📷1</button><button class="shot-fab-btn" id="shotBtn2" type="button" title="今のページの後半4件">📷2</button></div>
+<button class="floating-login hidden" id="shotExit" type="button">× 終了</button>
 
 <div class="overlay hidden" id="detailOverlay"><div class="sheet">
   <div class="sheet-header"><h2 class="sheet-title">質問の詳細</h2><button class="close-btn" data-close="detailOverlay" type="button">×</button></div>
@@ -222,6 +210,7 @@ const SUPABASE_URL = "https://euhrffnnuftzxvrazlhp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_";
 
 const PER_PAGE = 8;
+const HALF = PER_PAGE / 2;
 const $ = id => document.getElementById(id);
 const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
@@ -306,7 +295,7 @@ function render() {
 
 function renderHeader() {
   $("loginBtn").classList.toggle("hidden", S.admin);
-  $("shotBtn").classList.toggle("hidden", !S.admin);
+  $("shotFab").classList.toggle("hidden", !S.admin || !!S.shot);
   $("headerActions").innerHTML = S.admin
     ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn" id="syncBtn" type="button" title="Notionの最新の内容を取り込む">同期</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
     : `<a class="post-btn" href="https://eooeali.github.io/aririacom/" target="_blank" rel="noopener">✏️ 質問する</a>`;
@@ -359,7 +348,8 @@ function renderList() {
   const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
   if (S.page > pages) S.page = pages;
   const start = (S.page - 1) * PER_PAGE;
-  $("cardList").innerHTML = all.length ? all.slice(start, start + PER_PAGE).map((q, i) => {
+  $("cardList").innerHTML = all.length ? all.slice(start + (S.shot === 2 ? HALF : 0), start + (S.shot === 1 ? HALF : PER_PAGE)).map((q, i) => {
+    i += S.shot === 2 ? HALF : 0;   // 順位バッジの番号を、後半でもずらさない
     const m = S.mine[q.id] || {};
     return `<article class="peing-frame" data-id="${esc(q.id)}">
       ${(rankBadge(start + i + 1) || q.answer) ? `<div class="card-top-meta">${rankBadge(start + i + 1)}${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>` : ""}
@@ -399,11 +389,18 @@ function closeLb(fromPop) {
 // ---- スクショモード(画面を撮影用に整える。撮影はスマホの標準のスクショで行う) ----
 const answerBoxHtml = q => `<div class="answer-box"><div class="answer-head"><span class="ans-av">${AV}</span><span class="answer-box-title">ありりあからのコメント</span></div>${fmt(q.answer)}</div>`;
 
-function toggleShot() {
-  S.shot = !S.shot;
-  document.body.classList.toggle("shot-mode", S.shot);
-  $("shotBtn").textContent = S.shot ? "× 終了" : "📷 スクショモード";
+function enterShot(part) {
+  S.shot = part;
+  document.body.classList.add("shot-mode");
+  $("shotFab").classList.add("hidden"); $("shotExit").classList.remove("hidden");
   window.scrollTo({ top: 0 });
+  renderList();
+}
+
+function exitShot() {
+  S.shot = false;
+  document.body.classList.remove("shot-mode");
+  $("shotExit").classList.add("hidden"); $("shotFab").classList.toggle("hidden", !S.admin);
   renderList();
 }
 
@@ -615,7 +612,9 @@ $("searchInput").addEventListener("input", e => {
   searchTimer = setTimeout(() => { S.search = e.target.value; S.page = 1; renderList(); }, 200);
 });
 
-$("shotBtn").onclick = toggleShot;
+$("shotBtn1").onclick = () => enterShot(1);
+$("shotBtn2").onclick = () => enterShot(2);
+$("shotExit").onclick = exitShot;
 
 $("refreshBtn").onclick = async () => {
   const b = $("refreshBtn");
