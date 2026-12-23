@@ -7,6 +7,7 @@
 <link rel="icon" href="icon.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="ありりあ質問箱" />
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6363626681284311" crossorigin="anonymous"></script>
 <style>
 :root{--coral:#f27f6f;--coral-dark:#e06a59;--coral-soft:#fff1ef;--text:#2b2220;--muted:#6b7280;--border:#ececec;--track:#f3f4f6;--ng-bg:#fee2e2;--ng-text:#b91c1c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -150,6 +151,12 @@ body.shot-mode .peing-frame{cursor:default}
 #shotExit{opacity:.55;font-size:10px;padding:6px 10px}
 .shot-fab{position:fixed;right:14px;bottom:14px;z-index:30;display:flex;gap:6px}
 .shot-fab-btn{border:1px solid var(--border);background:rgba(255,255,255,.95);color:var(--coral-dark);font-size:12px;font-weight:800;padding:8px 13px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.site-footer{margin-top:28px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:12px}
+.site-footer a{color:var(--coral-dark);font-weight:700;text-decoration:none}
+.react-btn.art-q{color:var(--coral-dark);font-weight:800}
+body.shot-mode .art-q,body.shot-mode .site-footer{display:none!important}
+.art-label{display:block;font-size:11px;font-weight:800;color:var(--coral-dark);margin:12px 0 4px}
+.art-check{display:flex;align-items:center;gap:6px;font-size:12px;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -173,6 +180,7 @@ body.shot-mode .peing-frame{cursor:default}
   <p class="result-count hidden" id="resultCount"></p>
   <main class="card-list" id="cardList"><p class="notice">読み込み中...</p></main>
   <div class="pagination" id="pagination"></div>
+  <footer class="site-footer"><a href="/articles/">📝 記事一覧</a></footer>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
 <div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="shotBtn1" type="button" title="今のページの前半4件">📷1</button><button class="shot-fab-btn" id="shotBtn2" type="button" title="今のページの後半4件">📷2</button></div>
@@ -199,6 +207,19 @@ body.shot-mode .peing-frame{cursor:default}
   <textarea class="textarea" id="ngInput" rows="2" placeholder="カンマ・スペース・改行区切りで一括追加"></textarea>
   <div class="btn-row"><button class="btn-primary" id="ngAddBtn" type="button">NGワードを追加</button></div>
   <div class="chip-list" id="ngChipList"></div>
+</div></div>
+
+<div class="overlay hidden" id="artOverlay"><div class="sheet">
+  <div class="sheet-header"><h2 class="sheet-title">記事を書く</h2><button class="close-btn" data-close="artOverlay" type="button">×</button></div>
+  <label class="art-label" for="artTitle">タイトル</label>
+  <input class="input" id="artTitle" maxlength="100" placeholder="記事のタイトル" />
+  <label class="art-label" for="artQuote">お題の質問（記事の最初に引用。NGワードは伏字）</label>
+  <textarea class="textarea" id="artQuote" rows="4"></textarea>
+  <label class="art-check"><input type="checkbox" id="artWithAnswer" /> ありりあのコメントも載せる</label>
+  <label class="art-label" for="artBody">本文</label>
+  <textarea class="textarea" id="artBody" rows="12" placeholder="本文を書きます。段落は空行で分けます。「## 見出し」で見出し、「- 」で箇条書きになります。"></textarea>
+  <p class="form-msg" id="artMsg"></p>
+  <div class="btn-row"><button class="btn-primary" id="artSave" type="button">公開する</button></div>
 </div></div>
 
 <div class="lightbox hidden" id="lightbox"><button class="lightbox-close" data-lbclose type="button">× 閉じる</button><img id="lbImg" src="" alt="拡大画像" /></div>
@@ -357,7 +378,7 @@ function renderList() {
         </div>
       <div class="frame-footer"><div class="foot-left"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}${q.tag ? `<span class="foot-cat foot-tag ${q.tag.startsWith("ありりあ答えて") ? "ask" : ""}">${esc(q.tag)}</span>` : ""}</div>
         <div class="reactions">
-          ${S.admin ? `<button class="react-btn del-q" data-delq="${esc(q.id)}" type="button">削除</button>` : ""}
+          ${S.admin ? `<button class="react-btn art-q" data-art="${esc(q.id)}" type="button">記事</button><button class="react-btn del-q" data-delq="${esc(q.id)}" type="button">削除</button>` : ""}
           <button class="react-btn like ${m.like ? "active" : ""}" data-react="like" data-id="${esc(q.id)}" type="button">♥ ${likes(q)}</button>
           <button class="react-btn dislike ${m.dislike ? "active" : ""}" data-react="dislike" data-id="${esc(q.id)}" type="button">👎 ${dislikes(q)}</button>
         </div></div></article>`;
@@ -402,6 +423,44 @@ function exitShot() {
   document.body.classList.remove("shot-mode");
   $("shotExit").classList.add("hidden"); $("shotFab").classList.toggle("hidden", !S.admin);
   renderList();
+}
+
+// ---- 記事を書く(質問をお題に。公開すると、GitHubに保存され、記事ページが自動で作られる) ----
+function maskNgPlain(text) {
+  const words = S.ng.map(w => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!words.length) return text || "";
+  const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+  return (text || "").replace(re, m => "*".repeat(m.length));
+}
+
+let artQ = null;
+function openArticle(id) {
+  const q = S.q.find(x => x.id === id); if (!q) return;
+  artQ = q;
+  $("artTitle").value = ""; $("artBody").value = "";
+  $("artQuote").value = maskNgPlain(q.text);
+  $("artWithAnswer").checked = !!q.answer; $("artWithAnswer").disabled = !q.answer;
+  $("artMsg").textContent = ""; $("artSave").disabled = false;
+  $("artOverlay").classList.remove("hidden");
+}
+
+async function saveArticle() {
+  const title = $("artTitle").value.trim(), body = $("artBody").value.trim();
+  const msg = $("artMsg"), btn = $("artSave");
+  if (!title || !body) { msg.style.color = "#dc2626"; msg.textContent = "タイトルと本文を入力してください。"; return; }
+  btn.disabled = true; msg.style.color = "var(--muted)"; msg.textContent = "公開しています...";
+  const quote = { text: $("artQuote").value.trim(), answer: $("artWithAnswer").checked && artQ ? maskNgPlain(artQ.answer) : "" };
+  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "article", title, body, quote } });
+  if (error || !(data && data.ok)) {
+    let reason = "";
+    try { const r = error.context, j = await r.json(); reason = (j.error || j.message || "") + " [" + r.status + "]"; }
+    catch { reason = (error && error.message) || ""; }
+    btn.disabled = false; msg.style.color = "#dc2626";
+    msg.textContent = "公開できませんでした" + (reason ? "：" + reason : "。");
+    return;
+  }
+  msg.style.color = "#059669";
+  msg.textContent = "公開しました。1〜3分後に、記事一覧に出ます。";
 }
 
 async function syncNow() {
@@ -551,8 +610,11 @@ document.addEventListener("click", async e => {
   if (S.shot) return;   // 撮影中は、タップしても何も起きない
   const close = t.closest("[data-close]");
   if (close) { $(close.dataset.close).classList.add("hidden"); if (close.dataset.close === "detailOverlay") S.active = null; return; }
-  if (t.classList.contains("overlay")) { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
+  if (t.classList.contains("overlay") && t.id !== "artOverlay") { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
   if (t.closest("#aSave")) return saveAnswer();
+  if (t.closest("#artSave")) return saveArticle();
+  const art = t.closest("[data-art]");
+  if (art && S.admin) return openArticle(art.dataset.art);
   const lb = t.closest("[data-lb]"); if (lb) return openLb(lb.dataset.lb);
   if (t.closest("[data-lbclose]") || t.id === "lightbox") return closeLb(false);
   const r = t.closest("[data-react]"); if (r) return react(r.dataset.id, r.dataset.react);
