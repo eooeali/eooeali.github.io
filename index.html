@@ -157,6 +157,23 @@ body.shot-mode .peing-frame{cursor:default}
 body.shot-mode .art-q,body.shot-mode .site-footer{display:none!important}
 .art-label{display:block;font-size:11px;font-weight:800;color:var(--coral-dark);margin:12px 0 4px}
 .art-check{display:flex;align-items:center;gap:6px;font-size:12px;margin:8px 0 0}
+.peing-frame{position:relative}
+body.selecting .peing-frame{cursor:pointer}
+body.selecting .peing-frame::after{content:"";position:absolute;top:8px;right:10px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);border:2px solid #fff}
+.peing-frame.sel{outline:3px solid #3b82f6;outline-offset:2px}
+.peing-frame.sel::after{content:"✓";display:grid;place-items:center;background:#3b82f6;border-color:#3b82f6;color:#fff;font-size:13px;font-weight:800}
+body.selecting .app{padding-bottom:150px}
+body.selecting .tabs,body.selecting .search-input,body.selecting .month-select,body.selecting .chips,body.selecting .result-count,
+body.selecting .pagination,body.selecting .header-actions,body.selecting .refresh-btn,body.selecting .site-footer,
+body.selecting .del-q,body.selecting .art-q{display:none!important}
+.sel-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;max-width:390px;margin:0 auto;background:#fff;border-top:1px solid var(--border);box-shadow:0 -4px 16px rgba(0,0,0,.08);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.sel-opt{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+.sel-actions{display:flex;align-items:center;gap:6px}
+.sel-actions .btn-primary{flex:1}
+.shot-comments{margin-top:10px}
+.shot-comments-title{font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
+.shot-comment{background:#f9fafb;border-radius:8px;padding:6px 9px;margin-bottom:5px}
+.shot-comment p{margin:2px 0 0;font-size:12px;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
@@ -183,8 +200,16 @@ body.shot-mode .art-q,body.shot-mode .site-footer{display:none!important}
   <footer class="site-footer"><a href="/articles/">📝 記事一覧</a></footer>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
-<div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="shotBtn1" type="button" title="今のページの前半4件">📷1</button><button class="shot-fab-btn" id="shotBtn2" type="button" title="今のページの後半4件">📷2</button></div>
+<div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="shotStart" type="button">📷 スクショ</button></div>
 <button class="floating-login hidden" id="shotExit" type="button">× 終了</button>
+<div class="sel-bar hidden" id="selBar">
+  <label class="sel-opt"><input type="checkbox" id="selComments" checked /> 💬 みんなのコメントも載せる</label>
+  <div class="sel-actions">
+    <button class="pill-btn" id="selAll" type="button">全選択</button>
+    <button class="pill-btn" id="selCancel" type="button">やめる</button>
+    <button class="btn-primary" id="selGo" type="button" disabled>撮影する（0件）</button>
+  </div>
+</div>
 
 <div class="overlay hidden" id="detailOverlay"><div class="sheet">
   <div class="sheet-header"><h2 class="sheet-title">質問の詳細</h2><button class="close-btn" data-close="detailOverlay" type="button">×</button></div>
@@ -231,13 +256,12 @@ const SUPABASE_URL = "https://euhrffnnuftzxvrazlhp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_";
 
 const PER_PAGE = 8;
-const HALF = PER_PAGE / 2;
 const $ = id => document.getElementById(id);
 const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const S = {
-  tab: "newest", cat: "", month: "", search: "", shot: false, page: 1, admin: false, active: null,
+  tab: "newest", cat: "", month: "", search: "", shot: false, selecting: false, sel: [], shotIds: [], shotComments: {}, page: 1, admin: false, active: null,
   q: [], counts: {}, ccount: {}, ng: [],
   mine: JSON.parse(localStorage.getItem("ariria_mine") || "{}") // この端末で押したリアクション
 };
@@ -316,7 +340,7 @@ function render() {
 
 function renderHeader() {
   $("loginBtn").classList.toggle("hidden", S.admin);
-  $("shotFab").classList.toggle("hidden", !S.admin || !!S.shot);
+  $("shotFab").classList.toggle("hidden", !S.admin || !!S.shot || !!S.selecting);
   $("headerActions").innerHTML = S.admin
     ? `<button class="pill-btn" id="ngOpen" type="button">NGワード (${S.ng.length})</button><button class="pill-btn" id="syncBtn" type="button" title="Notionの最新の内容を取り込む">同期</button><button class="pill-btn admin" id="logout" type="button">ありりあモード中</button>`
     : `<a class="post-btn" href="https://eooeali.github.io/aririacom/" target="_blank" rel="noopener">✏️ 質問する</a>`;
@@ -369,12 +393,11 @@ function renderList() {
   const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
   if (S.page > pages) S.page = pages;
   const start = (S.page - 1) * PER_PAGE;
-  $("cardList").innerHTML = all.length ? all.slice(start + (S.shot === 2 ? HALF : 0), start + (S.shot === 1 ? HALF : PER_PAGE)).map((q, i) => {
-    i += S.shot === 2 ? HALF : 0;   // 順位バッジの番号を、後半でもずらさない
+  $("cardList").innerHTML = all.length ? all.slice(start, start + PER_PAGE).map((q, i) => ({ q, i })).filter(x => !S.shot || S.shotIds.includes(x.q.id)).map(({ q, i }) => {
     const m = S.mine[q.id] || {};
-    return `<article class="peing-frame" data-id="${esc(q.id)}">
+    return `<article class="peing-frame${S.selecting && S.sel.includes(q.id) ? " sel" : ""}" data-id="${esc(q.id)}">
       ${(rankBadge(start + i + 1) || q.answer) ? `<div class="card-top-meta">${rankBadge(start + i + 1)}${q.answer ? `<span class="answered-badge"><span class="mini-av">${AV}</span>回答済み</span>` : ""}</div>` : ""}
-      <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}${S.shot && q.answer ? answerBoxHtml(q) : ""}
+      <div class="peing-white">${q.title ? `<p class="q-title">${fmt(q.title)}</p>` : ""}<p class="q-text ${!q.title && q.text.length <= 36 ? "centered" : ""}">${fmt(q.text)}</p>${thumbs(q)}${S.shot && q.answer ? answerBoxHtml(q) : ""}${S.shot && (S.shotComments[q.id] || []).length ? commentsHtml(S.shotComments[q.id]) : ""}
         </div>
       <div class="frame-footer"><div class="foot-left"><span class="box-label">💬 ${S.ccount[q.id] || 0}件</span>${q.category ? `<span class="foot-cat">${esc(q.category)}</span>` : ""}${q.tag ? `<span class="foot-cat foot-tag ${q.tag.startsWith("ありりあ答えて") ? "ask" : ""}">${esc(q.tag)}</span>` : ""}</div>
         <div class="reactions">
@@ -410,16 +433,52 @@ function closeLb(fromPop) {
 // ---- スクショモード(画面を撮影用に整える。撮影はスマホの標準のスクショで行う) ----
 const answerBoxHtml = q => `<div class="answer-box"><div class="answer-head"><span class="ans-av">${AV}</span><span class="answer-box-title">ありりあからのコメント</span></div>${fmt(q.answer)}</div>`;
 
-function enterShot(part) {
-  S.shot = part;
-  document.body.classList.add("shot-mode");
-  $("shotFab").classList.add("hidden"); $("shotExit").classList.remove("hidden");
+const commentsHtml = list => `<div class="shot-comments"><div class="shot-comments-title">みんなのコメント</div>${list.map(c => `<div class="shot-comment"><span class="comment-author">${esc(c.author)}</span><p>${fmt(c.body)}</p></div>`).join("")}</div>`;
+
+const pageQuestions = () => filtered().slice((S.page - 1) * PER_PAGE, S.page * PER_PAGE);
+
+function updateSelBar() {
+  $("selGo").textContent = "撮影する（" + S.sel.length + "件）";
+  $("selGo").disabled = !S.sel.length;
+}
+
+function startSelect() {
+  S.selecting = true; S.sel = [];
+  document.body.classList.add("selecting");
+  $("selBar").classList.remove("hidden"); $("shotFab").classList.add("hidden");
+  updateSelBar(); renderList();
+}
+
+function cancelSelect() {
+  S.selecting = false;
+  document.body.classList.remove("selecting");
+  $("selBar").classList.add("hidden"); $("shotFab").classList.toggle("hidden", !S.admin);
+  renderList();
+}
+
+function toggleSel(id) {
+  S.sel = S.sel.includes(id) ? S.sel.filter(x => x !== id) : [...S.sel, id];
+  updateSelBar(); renderList();
+}
+
+async function goShot() {
+  if (!S.sel.length) return;
+  const ids = pageQuestions().map(q => q.id).filter(id => S.sel.includes(id));   // 一覧の並び順のまま
+  S.shotIds = ids; S.shotComments = {};
+  if ($("selComments").checked && sb) {
+    $("selGo").disabled = true; $("selGo").textContent = "準備中...";
+    const { data } = await sb.from("comments").select("question_id,author,body,created_at").in("question_id", ids).order("created_at");
+    (data || []).forEach(c => (S.shotComments[c.question_id] = S.shotComments[c.question_id] || []).push(c));
+  }
+  S.selecting = false; S.shot = true;
+  document.body.classList.remove("selecting"); document.body.classList.add("shot-mode");
+  $("selBar").classList.add("hidden"); $("shotExit").classList.remove("hidden");
   window.scrollTo({ top: 0 });
   renderList();
 }
 
 function exitShot() {
-  S.shot = false;
+  S.shot = false; S.shotIds = []; S.shotComments = {};
   document.body.classList.remove("shot-mode");
   $("shotExit").classList.add("hidden"); $("shotFab").classList.toggle("hidden", !S.admin);
   renderList();
@@ -608,6 +667,12 @@ function renderNg() {
 document.addEventListener("click", async e => {
   const t = e.target;
   if (S.shot) return;   // 撮影中は、タップしても何も起きない
+  if (S.selecting) {    // 選択中は、カードをタップすると、選んだり外したりできる
+    if (t.closest("#selBar")) return;
+    const c = t.closest(".peing-frame[data-id]");
+    if (c) toggleSel(c.dataset.id);
+    return;
+  }
   const close = t.closest("[data-close]");
   if (close) { $(close.dataset.close).classList.add("hidden"); if (close.dataset.close === "detailOverlay") S.active = null; return; }
   if (t.classList.contains("overlay") && t.id !== "artOverlay") { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
@@ -674,8 +739,10 @@ $("searchInput").addEventListener("input", e => {
   searchTimer = setTimeout(() => { S.search = e.target.value; S.page = 1; renderList(); }, 200);
 });
 
-$("shotBtn1").onclick = () => enterShot(1);
-$("shotBtn2").onclick = () => enterShot(2);
+$("shotStart").onclick = startSelect;
+$("selAll").onclick = () => { const ids = pageQuestions().map(q => q.id); S.sel = ids.every(id => S.sel.includes(id)) ? [] : ids; updateSelBar(); renderList(); };
+$("selCancel").onclick = cancelSelect;
+$("selGo").onclick = goShot;
 $("shotExit").onclick = exitShot;
 
 $("refreshBtn").onclick = async () => {
