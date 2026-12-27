@@ -174,6 +174,14 @@ body.selecting .del-q,body.selecting .art-q{display:none!important}
 .shot-comments-title{font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
 .shot-comment{background:#f9fafb;border-radius:8px;padding:6px 9px;margin-bottom:5px}
 .shot-comment p{margin:2px 0 0;font-size:12px;white-space:pre-wrap;word-break:break-word}
+.art-sp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.art-sp select{grid-column:1/3}
+.art-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.art-pick{border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:8px}
+.pick-item{display:block;width:100%;text-align:left;border:none;background:#f9fafb;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;font-family:inherit;color:var(--text);cursor:pointer}
+.art-tools .input{width:auto;padding:6px 8px;font-size:12px;border-radius:999px}
+.site-footer-sub{margin-top:8px;font-size:11px}
+.site-footer-sub a{color:var(--muted);font-weight:600}
 </style>
 </head>
 <body>
@@ -197,7 +205,7 @@ body.selecting .del-q,body.selecting .art-q{display:none!important}
   <p class="result-count hidden" id="resultCount"></p>
   <main class="card-list" id="cardList"><p class="notice">読み込み中...</p></main>
   <div class="pagination" id="pagination"></div>
-  <footer class="site-footer"><a href="/articles/">📝 記事一覧</a></footer>
+  <footer class="site-footer"><a href="/articles/">📝 記事一覧</a><div class="site-footer-sub"><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></div></footer>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
 <div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="shotStart" type="button">📷 スクショ</button></div>
@@ -241,8 +249,34 @@ body.selecting .del-q,body.selecting .art-q{display:none!important}
   <label class="art-label" for="artQuote">お題の質問（記事の最初に引用。NGワードは伏字）</label>
   <textarea class="textarea" id="artQuote" rows="4"></textarea>
   <label class="art-check"><input type="checkbox" id="artWithAnswer" /> ありりあのコメントも載せる</label>
+  <label class="art-label">会話（吹き出し）の設定</label>
+  <div class="art-sp">
+    <input class="input" id="artLeftName" maxlength="20" value="ありりあ" placeholder="左（管理人）の名前" />
+    <input class="input" id="artRightName" maxlength="20" placeholder="右の名前（例：質問者）" />
+    <select class="input" id="artRightIcon" aria-label="右のアイコン">
+      <option>🙂</option><option>🫰🏻</option><option>😊</option><option>🐰</option><option>🦊</option><option>🐻</option>
+      <option>👾</option><option>⭐</option><option>👤</option><option>😎</option><option>🥺</option><option>🤔</option>
+    </select>
+  </div>
   <label class="art-label" for="artBody">本文</label>
-  <textarea class="textarea" id="artBody" rows="12" placeholder="本文を書きます。段落は空行で分けます。「## 見出し」で見出し、「- 」で箇条書きになります。"></textarea>
+  <div class="art-tools">
+    <button class="pill-btn" type="button" data-tool="bold"><b>B</b> 太字</button>
+    <button class="pill-btn" type="button" data-tool="h">見出し</button>
+    <button class="pill-btn" type="button" data-tool="L">◀ 左の吹き出し</button>
+    <button class="pill-btn" type="button" data-tool="R">右の吹き出し ▶</button>
+    <button class="pill-btn" type="button" data-tool="q">＋ 質問カード</button>
+    <button class="pill-btn" type="button" data-tool="img">🖼 画像</button>
+    <select class="input" id="artImgAlign" aria-label="画像の配置">
+      <option value="">画像: 中央（大）</option><option value="l">画像: 左（小・回り込み）</option><option value="r">画像: 右（小・回り込み）</option>
+    </select>
+    <input type="file" id="artImgFile" accept="image/*" hidden />
+  </div>
+  <div class="art-pick hidden" id="artPick">
+    <input class="input" id="artPickQ" placeholder="🔍 過去の質問を検索（タイトル・本文）" />
+    <label class="art-check"><input type="checkbox" id="artPickAns" checked /> ありりあのコメントも入れる</label>
+    <div id="artPickList"></div>
+  </div>
+  <textarea class="textarea" id="artBody" rows="12" placeholder="段落は空行で分けます。&#10;「**太字**」で太字、「## 見出し」で見出し、「- 」で箇条書き。&#10;「L: セリフ」で左（管理人）、「R: セリフ」で右の吹き出しになります。"></textarea>
   <p class="form-msg" id="artMsg"></p>
   <div class="btn-row"><button class="btn-primary" id="artSave" type="button">公開する</button></div>
 </div></div>
@@ -499,8 +533,77 @@ function openArticle(id) {
   $("artTitle").value = ""; $("artBody").value = "";
   $("artQuote").value = maskNgPlain(q.text);
   $("artWithAnswer").checked = !!q.answer; $("artWithAnswer").disabled = !q.answer;
-  $("artMsg").textContent = ""; $("artSave").disabled = false;
+  $("artMsg").textContent = ""; $("artSave").disabled = false; $("artPick").classList.add("hidden");
   $("artOverlay").classList.remove("hidden");
+}
+
+// 記事の書きやすさ: 太字・見出し・吹き出し・質問カードを、押すだけで入れる
+function artTool(tool) {
+  const ta = $("artBody"), a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
+  const nl = a && v[a - 1] !== "\n" ? "\n" : "";
+  if (tool === "bold") ta.setRangeText("**" + (v.slice(a, b) || "太字") + "**", a, b, "select");
+  else if (tool === "h") ta.setRangeText(nl + "## ", a, b, "end");
+  else if (tool === "L" || tool === "R") ta.setRangeText(nl + tool + ": ", a, b, "end");
+  else if (tool === "img") { $("artImgFile").click(); return; }
+  else if (tool === "q") {
+    $("artPick").classList.toggle("hidden");
+    if (!$("artPick").classList.contains("hidden")) { renderPick(); $("artPickQ").focus(); }
+    return;
+  }
+  ta.focus();
+}
+
+function renderPick() {
+  const terms = $("artPickQ").value.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
+  const list = S.q.filter(q => {
+    const t = ((q.title || "") + " " + (q.text || "")).normalize("NFKC").toLowerCase();
+    return terms.every(w => t.includes(w));
+  }).slice(0, 20);
+  $("artPickList").innerHTML = list.length
+    ? list.map(q => `<button class="pick-item" type="button" data-pick="${esc(q.id)}">${esc(maskNgPlain((q.title ? q.title + "：" : "") + q.text).slice(0, 70))}</button>`).join("")
+    : `<p class="sub" style="margin-top:6px">見つかりません。</p>`;
+}
+
+function pickQuestion(id) {
+  const q = S.q.find(x => x.id === id); if (!q) return;
+  const clean = t => maskNgPlain(t).replace(/^(---|:::)/gm, " $1");
+  const withAns = $("artPickAns").checked && q.answer;
+  const block = ":::q\n" + clean(q.text) + (withAns ? "\n---\n" + clean(q.answer) : "") + "\n:::\n\n";
+  const ta = $("artBody"), a = ta.selectionStart, v = ta.value;
+  const lead = !a ? "" : v[a - 1] !== "\n" ? "\n\n" : "\n";
+  ta.setRangeText(lead + block, a, ta.selectionEnd, "end");
+  $("artPick").classList.add("hidden"); ta.focus();
+}
+
+// 画像: 選ぶ → ブラウザで縮小(長辺1200px・JPEG) → GitHubに保存 → 本文に「![説明](パス)」を入れる
+async function uploadArticleImage(file) {
+  const msg = $("artMsg");
+  msg.style.color = "var(--muted)"; msg.textContent = "画像を縮小して、アップロードしています...";
+  try {
+    const url = URL.createObjectURL(file), img = new Image();
+    await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = url; });
+    URL.revokeObjectURL(url);
+    const sc = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "image", image: c.toDataURL("image/jpeg", 0.85) } });
+    if (error || !(data && data.ok)) {
+      let reason = "";
+      try { const r = error.context, j = await r.json(); reason = (j.error || j.message || "") + " [" + r.status + "]"; }
+      catch { reason = (error && error.message) || ""; }
+      throw new Error(reason);
+    }
+    const align = $("artImgAlign").value, ta = $("artBody"), a = ta.selectionStart, v = ta.value;
+    const lead = !a ? "" : v[a - 1] !== "\n" ? "\n\n" : "\n";
+    const text = lead + "![説明](" + data.path + ")" + (align ? "{" + align + "}" : "") + "\n\n";
+    ta.setRangeText(text, a, ta.selectionEnd, "end");
+    ta.focus(); ta.setSelectionRange(a + lead.length + 2, a + lead.length + 4);   // 「説明」を選んだ状態にする
+    msg.style.color = "#059669"; msg.textContent = "画像を入れました。「説明」の部分は、書き換えてください（空にもできます）。";
+  } catch (err) {
+    msg.style.color = "#dc2626"; msg.textContent = "画像を入れられませんでした" + (err && err.message ? "：" + err.message : "。");
+  }
 }
 
 async function saveArticle() {
@@ -508,8 +611,14 @@ async function saveArticle() {
   const msg = $("artMsg"), btn = $("artSave");
   if (!title || !body) { msg.style.color = "#dc2626"; msg.textContent = "タイトルと本文を入力してください。"; return; }
   btn.disabled = true; msg.style.color = "var(--muted)"; msg.textContent = "公開しています...";
-  const quote = { text: $("artQuote").value.trim(), answer: $("artWithAnswer").checked && artQ ? maskNgPlain(artQ.answer) : "" };
-  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "article", title, body, quote } });
+  const quote = {
+    text: $("artQuote").value.trim(),
+    answer: $("artWithAnswer").checked && artQ ? maskNgPlain(artQ.answer) : "",
+    title: artQ ? maskNgPlain(artQ.title) : "", tag: artQ ? artQ.tag || "" : "",
+    category: artQ ? artQ.category || "" : "", createdAt: artQ ? artQ.createdAt || "" : ""
+  };
+  const speakers = { leftName: $("artLeftName").value.trim(), rightName: $("artRightName").value.trim(), rightIcon: $("artRightIcon").value };
+  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "article", title, body, quote, speakers } });
   if (error || !(data && data.ok)) {
     let reason = "";
     try { const r = error.context, j = await r.json(); reason = (j.error || j.message || "") + " [" + r.status + "]"; }
@@ -678,6 +787,10 @@ document.addEventListener("click", async e => {
   if (t.classList.contains("overlay") && t.id !== "artOverlay") { t.classList.add("hidden"); if (t.id === "detailOverlay") S.active = null; return; }
   if (t.closest("#aSave")) return saveAnswer();
   if (t.closest("#artSave")) return saveArticle();
+  const tool = t.closest("[data-tool]");
+  if (tool) return artTool(tool.dataset.tool);
+  const pk = t.closest("[data-pick]");
+  if (pk) return pickQuestion(pk.dataset.pick);
   const art = t.closest("[data-art]");
   if (art && S.admin) return openArticle(art.dataset.art);
   const lb = t.closest("[data-lb]"); if (lb) return openLb(lb.dataset.lb);
@@ -740,6 +853,8 @@ $("searchInput").addEventListener("input", e => {
 });
 
 $("shotStart").onclick = startSelect;
+$("artPickQ").addEventListener("input", renderPick);
+$("artImgFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) uploadArticleImage(f); });
 $("selAll").onclick = () => { const ids = pageQuestions().map(q => q.id); S.sel = ids.every(id => S.sel.includes(id)) ? [] : ids; updateSelBar(); renderList(); };
 $("selCancel").onclick = cancelSelect;
 $("selGo").onclick = goShot;
