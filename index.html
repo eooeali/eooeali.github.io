@@ -182,6 +182,8 @@ body.selecting .del-q,body.selecting .art-q{display:none!important}
 .art-tools .input{width:auto;padding:6px 8px;font-size:12px;border-radius:999px}
 .site-footer-sub{margin-top:8px;font-size:11px}
 .site-footer-sub a{color:var(--muted);font-weight:600}
+.shot-fab{flex-wrap:wrap;justify-content:flex-end;max-width:360px}
+.art-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -199,16 +201,17 @@ body.selecting .del-q,body.selecting .art-q{display:none!important}
     <button class="tab-btn" data-tab="comments">コメント順</button>
     <button class="tab-btn" data-tab="ask">ありりあ答えて</button>
   </nav>
+  <div class="chips hidden" id="cmtSort"><button class="chip active" data-cmode="latest" type="button">最新コメント順</button><button class="chip" data-cmode="count" type="button">コメント数順</button></div>
   <input class="search-input" id="searchInput" type="search" enterkeyhint="search" placeholder="🔍 タイトル・本文から検索（スペースで複数語）" />
   <select class="month-select" id="monthSelect" aria-label="月で絞り込み"></select>
   <div class="chips" id="catChips"></div>
   <p class="result-count hidden" id="resultCount"></p>
   <main class="card-list" id="cardList"><p class="notice">読み込み中...</p></main>
   <div class="pagination" id="pagination"></div>
-  <footer class="site-footer"><a href="/articles/">📝 記事一覧</a><div class="site-footer-sub"><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></div></footer>
+  <footer class="site-footer"><a href="/articles/">📝 記事一覧</a>　<a href="/archive/">📚 過去記事一覧</a><div class="site-footer-sub"><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></div></footer>
 </div>
 <button class="floating-login" id="loginBtn" type="button">ログイン</button>
-<div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="shotStart" type="button">📷 スクショ</button></div>
+<div class="shot-fab hidden" id="shotFab"><button class="shot-fab-btn" id="newArticle" type="button">✍ 記事</button><button class="shot-fab-btn" id="newPast" type="button">📚 過去記事</button><button class="shot-fab-btn" id="shotStart" type="button">📷 スクショ</button></div>
 <button class="floating-login hidden" id="shotExit" type="button">× 終了</button>
 <div class="sel-bar hidden" id="selBar">
   <label class="sel-opt"><input type="checkbox" id="selComments" checked /> 💬 みんなのコメントも載せる</label>
@@ -243,19 +246,22 @@ body.selecting .del-q,body.selecting .art-q{display:none!important}
 </div></div>
 
 <div class="overlay hidden" id="artOverlay"><div class="sheet">
-  <div class="sheet-header"><h2 class="sheet-title">記事を書く</h2><button class="close-btn" data-close="artOverlay" type="button">×</button></div>
+  <div class="sheet-header"><h2 class="sheet-title" id="artHead">記事を書く</h2><button class="close-btn" data-close="artOverlay" type="button">×</button></div>
   <label class="art-label" for="artTitle">タイトル</label>
   <input class="input" id="artTitle" maxlength="100" placeholder="記事のタイトル" />
+  <div class="art-meta"><select class="input" id="artKind" aria-label="記事の種類"><option value="article">記事</option><option value="past">過去記事</option></select><input class="input" id="artDate" type="date" aria-label="日付" /></div>
+  <div id="artQuoteBox">
   <label class="art-label" for="artQuote">お題の質問（記事の最初に引用。NGワードは伏字）</label>
   <textarea class="textarea" id="artQuote" rows="4"></textarea>
   <label class="art-check"><input type="checkbox" id="artWithAnswer" /> ありりあのコメントも載せる</label>
+  </div>
   <label class="art-label">会話（吹き出し）の設定</label>
   <div class="art-sp">
     <input class="input" id="artLeftName" maxlength="20" value="ありりあ" placeholder="左（管理人）の名前" />
     <input class="input" id="artRightName" maxlength="20" placeholder="右の名前（例：質問者）" />
     <select class="input" id="artRightIcon" aria-label="右のアイコン">
-      <option>🙂</option><option>🫰🏻</option><option>😊</option><option>🐰</option><option>🦊</option><option>🐻</option>
-      <option>👾</option><option>⭐</option><option>👤</option><option>😎</option><option>🥺</option><option>🤔</option>
+      <option>🙂</option><option>😺</option><option>🐶</option><option>🐰</option><option>🦊</option><option>🐻</option>
+      <option>🌸</option><option>⭐</option><option>👤</option><option>😎</option><option>🥺</option><option>🤔</option>
     </select>
   </div>
   <label class="art-label" for="artBody">本文</label>
@@ -295,7 +301,7 @@ const sb = (window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT"))
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const S = {
-  tab: "newest", cat: "", month: "", search: "", shot: false, selecting: false, sel: [], shotIds: [], shotComments: {}, page: 1, admin: false, active: null,
+  tab: "newest", cat: "", month: "", search: "", cmode: "latest", clast: {}, shot: false, selecting: false, sel: [], shotIds: [], shotComments: {}, page: 1, admin: false, active: null,
   q: [], counts: {}, ccount: {}, ng: [],
   mine: JSON.parse(localStorage.getItem("ariria_mine") || "{}") // この端末で押したリアクション
 };
@@ -333,18 +339,22 @@ async function load() {
   if (sb) {
     const { data } = await sb.auth.getSession();
     S.admin = !!data.session;
-    S.counts = {}; S.ccount = {};
+    S.counts = {}; S.ccount = {}; S.clast = {};
     const [r, c, n] = await Promise.all([
       fetchAllRows("reactions", "*", "question_id"),
-      fetchAllRows("comments", "id,question_id", "id"),
+      fetchAllRows("comments", "id,question_id,created_at", "id"),
       sb.from("ng_words").select("word")
     ]);
     r.forEach(x => S.counts[x.question_id] = x);
-    c.forEach(x => S.ccount[x.question_id] = (S.ccount[x.question_id] || 0) + 1);
+    c.forEach(x => {
+      S.ccount[x.question_id] = (S.ccount[x.question_id] || 0) + 1;
+      if (!S.clast[x.question_id] || x.created_at > S.clast[x.question_id]) S.clast[x.question_id] = x.created_at;
+    });
     S.ng = (n.data || []).map(x => x.word);
     applyAnswerOverrides();
   }
   render();
+  openEditFromHash();
 }
 
 function filtered() {
@@ -364,12 +374,15 @@ function filtered() {
   const byDate = (a, b) => b.createdAt.localeCompare(a.createdAt);
   const cnt = q => S.ccount[q.id] || 0;
   if (S.tab === "comments") l = l.filter(q => cnt(q) > 0);
+  const byComment = S.cmode === "count"
+    ? (a, b) => cnt(b) - cnt(a) || byDate(a, b)
+    : (a, b) => (S.clast[b.id] || "").localeCompare(S.clast[a.id] || "") || byDate(a, b);   // 最新のコメントが付いた順
   return l.sort(S.tab === "popular" ? (a, b) => likes(b) - likes(a) || byDate(a, b)
-    : S.tab === "comments" ? (a, b) => cnt(b) - cnt(a) || byDate(a, b) : byDate);
+    : S.tab === "comments" ? byComment : byDate);
 }
 
 function render() {
-  renderHeader(); renderMonths(); renderChips(); renderList();
+  renderHeader(); renderMonths(); renderChips(); renderCmtSort(); renderList();
 }
 
 function renderHeader() {
@@ -398,6 +411,11 @@ function renderMonths() {
   sel.classList.toggle("hidden", !months.length);
 }
 
+function renderCmtSort() {
+  $("cmtSort").classList.toggle("hidden", S.tab !== "comments");
+  $("cmtSort").querySelectorAll("[data-cmode]").forEach(b => b.classList.toggle("active", b.dataset.cmode === S.cmode));
+}
+
 function renderChips() {
   const cats = [...new Set(S.q.map(q => q.category).filter(Boolean))];
   $("catChips").innerHTML = cats.length
@@ -406,7 +424,7 @@ function renderChips() {
 }
 
 function rankBadge(rank) {
-  if ((S.tab !== "popular" && S.tab !== "comments") || rank > 10) return "";
+  if (!(S.tab === "popular" || (S.tab === "comments" && S.cmode === "count")) || rank > 10) return "";
   const cls = rank <= 3 ? `rank-${rank}` : "rank-other";
   return `<span class="rank-badge ${cls}">${rank === 1 ? "👑 " : rank === 3 ? "🥉 " : ""}${rank}位</span>`;
 }
@@ -526,15 +544,48 @@ function maskNgPlain(text) {
   return (text || "").replace(re, m => "*".repeat(m.length));
 }
 
-let artQ = null;
-function openArticle(id) {
-  const q = S.q.find(x => x.id === id); if (!q) return;
-  artQ = q;
-  $("artTitle").value = ""; $("artBody").value = "";
-  $("artQuote").value = maskNgPlain(q.text);
-  $("artWithAnswer").checked = !!q.answer; $("artWithAnswer").disabled = !q.answer;
-  $("artMsg").textContent = ""; $("artSave").disabled = false; $("artPick").classList.add("hidden");
+const PAST_TEMPLATE = "## はじめに\n\nここに、過去の記事の本文を書きます。\n\n## まとめ\n\nここに、まとめを書きます。\n";
+let artCtx = { q: null, slug: "", quote: null };
+
+// 記事の編集画面を開く: 質問から / 質問なしの新規 / 過去記事の新規 / 既存の記事の編集
+function openEditor({ q = null, kind = "article", article = null } = {}) {
+  artCtx = { q, slug: article ? article.slug : "", quote: article ? article.quote || null : null };
+  $("artHead").textContent = article ? "記事を編集する" : kind === "past" ? "過去記事を作る" : "記事を書く";
+  $("artTitle").value = article ? article.title : "";
+  $("artKind").value = article ? article.kind || "article" : kind;
+  $("artDate").value = article ? article.date : new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  $("artBody").value = article ? article.body : kind === "past" ? PAST_TEMPLATE : "";
+  const qt = q ? q.text : article && article.quote ? article.quote.text : "";
+  const hasAns = q ? !!q.answer : !!(article && article.quote && article.quote.answer);
+  $("artQuoteBox").classList.toggle("hidden", !qt);
+  $("artQuote").value = q ? maskNgPlain(q.text) : qt || "";
+  $("artWithAnswer").checked = hasAns; $("artWithAnswer").disabled = !hasAns;
+  if (article && article.speakers) {
+    $("artLeftName").value = article.speakers.leftName || "ありりあ";
+    $("artRightName").value = article.speakers.rightName || "";
+    if (article.speakers.rightIcon) $("artRightIcon").value = article.speakers.rightIcon;
+  }
+  $("artMsg").textContent = ""; $("artSave").disabled = false; $("artSave").textContent = article ? "更新する" : "公開する";
+  $("artPick").classList.add("hidden");
   $("artOverlay").classList.remove("hidden");
+}
+
+function openArticle(id) {
+  const q = S.q.find(x => x.id === id);
+  if (q) openEditor({ q });
+}
+
+// 記事ページの「✎ 編集」から来たとき(/#edit=記事のID)、その記事を編集画面に読み込む
+async function openEditFromHash() {
+  const m = location.hash.match(/^#edit=([0-9A-Za-z_-]+)$/);
+  if (!m || !S.admin) return;
+  try {
+    const r = await fetch("/content/articles/" + m[1] + ".json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("not found");
+    const article = await r.json();
+    history.replaceState(null, "", location.pathname + location.search);
+    openEditor({ article });
+  } catch { alert("記事のデータを読み込めませんでした。"); }
 }
 
 // 記事の書きやすさ: 太字・見出し・吹き出し・質問カードを、押すだけで入れる
@@ -610,15 +661,14 @@ async function saveArticle() {
   const title = $("artTitle").value.trim(), body = $("artBody").value.trim();
   const msg = $("artMsg"), btn = $("artSave");
   if (!title || !body) { msg.style.color = "#dc2626"; msg.textContent = "タイトルと本文を入力してください。"; return; }
+  if (body.trim() === PAST_TEMPLATE.trim()) { msg.style.color = "#dc2626"; msg.textContent = "本文が、テンプレートのままです。書き換えてください。"; return; }
   btn.disabled = true; msg.style.color = "var(--muted)"; msg.textContent = "公開しています...";
-  const quote = {
-    text: $("artQuote").value.trim(),
-    answer: $("artWithAnswer").checked && artQ ? maskNgPlain(artQ.answer) : "",
-    title: artQ ? maskNgPlain(artQ.title) : "", tag: artQ ? artQ.tag || "" : "",
-    category: artQ ? artQ.category || "" : "", createdAt: artQ ? artQ.createdAt || "" : ""
-  };
+  const ctx = artCtx, withAns = $("artWithAnswer").checked, quoteText = $("artQuote").value.trim();
+  let quote = { text: "", answer: "", title: "", tag: "", category: "", createdAt: "" };
+  if (ctx.q) quote = { text: quoteText, answer: withAns ? maskNgPlain(ctx.q.answer) : "", title: maskNgPlain(ctx.q.title), tag: ctx.q.tag || "", category: ctx.q.category || "", createdAt: ctx.q.createdAt || "" };
+  else if (ctx.quote) quote = { ...ctx.quote, text: quoteText, answer: withAns ? ctx.quote.answer || "" : "" };
   const speakers = { leftName: $("artLeftName").value.trim(), rightName: $("artRightName").value.trim(), rightIcon: $("artRightIcon").value };
-  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "article", title, body, quote, speakers } });
+  const { data, error } = await sb.functions.invoke("SAVE-ANSWER", { body: { action: "article", slug: ctx.slug || undefined, kind: $("artKind").value, date: $("artDate").value, title, body, quote, speakers } });
   if (error || !(data && data.ok)) {
     let reason = "";
     try { const r = error.context, j = await r.json(); reason = (j.error || j.message || "") + " [" + r.status + "]"; }
@@ -628,7 +678,7 @@ async function saveArticle() {
     return;
   }
   msg.style.color = "#059669";
-  msg.textContent = "公開しました。1〜3分後に、記事一覧に出ます。";
+  msg.textContent = artCtx.slug ? "更新しました。1〜3分後に反映されます。" : "公開しました。1〜3分後に、記事一覧に出ます。";
 }
 
 async function syncNow() {
@@ -758,6 +808,7 @@ async function loadComments(id) {
   if (S.active !== id) return;
   const list = data || [];
   S.ccount[id] = list.length;
+  if (list.length) S.clast[id] = list[list.length - 1].created_at;
   $("commentList").innerHTML = error ? `<p class="sub">コメントを読み込めませんでした。</p>` : list.length ? list.map(c => `
     <div class="comment-item"><div class="comment-meta">
       <span><span class="comment-author">${esc(c.author)}</span> ・ ${new Date(c.created_at).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" })}</span>
@@ -797,8 +848,10 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-lbclose]") || t.id === "lightbox") return closeLb(false);
   const r = t.closest("[data-react]"); if (r) return react(r.dataset.id, r.dataset.react);
   const tab = t.closest(".tab-btn");
-  if (tab) { document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === tab)); S.tab = tab.dataset.tab; S.page = 1; return renderList(); }
+  if (tab) { document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === tab)); S.tab = tab.dataset.tab; S.page = 1; renderCmtSort(); return renderList(); }
   const chip = t.closest("[data-cat]"); if (chip) { S.cat = chip.dataset.cat; S.page = 1; renderChips(); return renderList(); }
+  const cm = t.closest("[data-cmode]");
+  if (cm) { S.cmode = cm.dataset.cmode; S.page = 1; renderCmtSort(); return renderList(); }
   const pg = t.closest("[data-page]");
   if (pg) { S.page = +pg.dataset.page; renderList(); return window.scrollTo({ top: 0, behavior: "smooth" }); }
   const del = t.closest("[data-del]");
@@ -853,6 +906,8 @@ $("searchInput").addEventListener("input", e => {
 });
 
 $("shotStart").onclick = startSelect;
+$("newArticle").onclick = () => openEditor({ kind: "article" });
+$("newPast").onclick = () => openEditor({ kind: "past" });
 $("artPickQ").addEventListener("input", renderPick);
 $("artImgFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) uploadArticleImage(f); });
 $("selAll").onclick = () => { const ids = pageQuestions().map(q => q.id); S.sel = ids.every(id => S.sel.includes(id)) ? [] : ids; updateSelBar(); renderList(); };
