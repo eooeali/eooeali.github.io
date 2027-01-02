@@ -29,6 +29,7 @@ const ADMIN_JS = SB ? `<script>
     var sb = supabase.createClient(${JSON.stringify(SB.url)}, ${JSON.stringify(SB.key)});
     sb.auth.getSession().then(function (r) {
       if (!r.data.session) return;
+      document.querySelectorAll("[data-edit-article]").forEach(function (a) { a.hidden = false; });
       document.querySelectorAll("[data-del-article]").forEach(function (b) {
         b.hidden = false;
         b.addEventListener("click", function () {
@@ -147,6 +148,8 @@ a{color:var(--coral-dark)}
 strong{font-weight:800}
 .del{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer}
 .adm{margin:16px 0 0}
+.navs{display:flex;gap:6px}
+.del{text-decoration:none}
 .info{width:100%;border-collapse:collapse;margin:0 0 24px}
 .info th,.info td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;font-size:14px;vertical-align:top}
 .info th{width:7em;color:var(--muted);font-weight:700}
@@ -196,11 +199,11 @@ ${ADS}
 <style>${CSS}</style>
 </head>
 <body>
-<header class="hd"><a class="brand" href="/">${NAME}</a><a class="nav" href="/articles/">記事一覧</a></header>
+<header class="hd"><a class="brand" href="/">${NAME}</a><span class="navs"><a class="nav" href="/articles/">記事</a><a class="nav" href="/archive/">過去記事</a></span></header>
 <main>
 ${main}
 </main>
-<footer class="ft"><a href="/">質問箱にもどる</a> ・ <a href="/articles/">記事一覧</a><br><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></footer>
+<footer class="ft"><a href="/">質問箱にもどる</a> ・ <a href="/articles/">記事一覧</a> ・ <a href="/archive/">過去記事</a><br><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></footer>
 ${ADMIN_JS}
 </body>
 </html>
@@ -224,7 +227,7 @@ const keep = new Set(["index.html"]);
 for (const a of articles) {
   const q = a.quote || {};
   const quote = q.text ? qcard(q) : "";
-  const main = `<article><h1>${esc(a.title)}</h1><p class="date">${esc(a.date)}</p>${quote}${toHtml(a.body, a.speakers)}<p class="back"><a href="/articles/">← 記事一覧へ</a></p><p class="adm"><button class="del" data-del-article="${a.slug}" hidden>🗑 この記事を削除（管理者のみ）</button></p></article>`;
+  const main = `<article><h1>${esc(a.title)}</h1><p class="date">${esc(a.date)}</p>${quote}${toHtml(a.body, a.speakers)}<p class="back"><a href="${a.kind === "past" ? "/archive/" : "/articles/"}">← ${a.kind === "past" ? "過去記事" : "記事"}一覧へ</a></p><p class="adm"><a class="del" data-edit-article href="/#edit=${a.slug}" hidden>✎ 編集</a> <button class="del" data-del-article="${a.slug}" hidden>🗑 この記事を削除（管理者のみ）</button></p></article>`;
   const desc = plain(a.body).slice(0, 100);
   await writeFile(`articles/${a.slug}.html`, page({ title: a.title, desc, path: `/articles/${a.slug}.html`, main }));
   keep.add(`${a.slug}.html`);
@@ -233,14 +236,23 @@ for (const f of await readdir("articles")) {
   if (f.endsWith(".html") && !keep.has(f)) await unlink(`articles/${f}`);   // 削除された記事のページを消す
 }
 
-const list = articles.length
-  ? `<ul class="list">${articles.map(a => `<li><a href="/articles/${a.slug}.html">${esc(a.title)}</a><p class="ex">${esc(a.date)}　${esc(plain(a.body).slice(0, 60))}…</p><p class="adm"><button class="del" data-del-article="${a.slug}" hidden>🗑 削除</button></p></li>`).join("")}</ul>`
-  : `<p>記事は準備中です。</p>`;
+const listHtml = arr => arr.length
+  ? `<ul class="list">${arr.map(a => `<li><a href="/articles/${a.slug}.html">${esc(a.title)}</a><p class="ex">${esc(a.date)}　${esc(plain(a.body).slice(0, 60))}…</p><p class="adm"><a class="del" data-edit-article href="/#edit=${a.slug}" hidden>✎ 編集</a> <button class="del" data-del-article="${a.slug}" hidden>🗑 削除</button></p></li>`).join("")}</ul>`
+  : `<p>まだ記事はありません。</p>`;
+const normal = articles.filter(a => a.kind !== "past");
+const past = articles.filter(a => a.kind === "past").sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.slug < b.slug ? 1 : -1));   // 日付の新しい順
+await mkdir("archive", { recursive: true });
 await writeFile("articles/index.html", page({
   title: "記事一覧",
   desc: `${NAME}の記事一覧です。寄せられた質問をお題に、ありりあさんの回答や考えをまとめています。`,
   path: "/articles/",
-  main: `<h1>記事一覧</h1><p class="date">質問をお題にした記事です。</p>${list}`
+  main: `<h1>記事一覧</h1><p class="date">ありりあの記事の一覧です。</p>${listHtml(normal)}<p class="back"><a href="/archive/">📚 過去記事一覧はこちら</a></p>`
+}));
+await writeFile("archive/index.html", page({
+  title: "過去記事一覧",
+  desc: `${NAME}の過去記事の一覧です。これまでに書いた記事を読めます。`,
+  path: "/archive/",
+  main: `<h1>過去記事一覧</h1><p class="date">これまでに書いた記事です。</p>${listHtml(past)}<p class="back"><a href="/articles/">← 記事一覧へ</a></p>`
 }));
 
 // ---- 運営者情報・プライバシーポリシー・お問い合わせ ----
@@ -307,7 +319,7 @@ for (const [file, title, desc, main] of [
 ]) await writeFile(file, page({ title, desc, path: `/${file}`, main }));
 
 // ---- サイトマップ・robots.txt ----
-const urls = [["/", ""], ["/articles/", articles[0]?.date || ""], ["/about.html", ""], ["/privacy.html", ""], ["/contact.html", ""], ...articles.map(a => [`/articles/${a.slug}.html`, a.date])];
+const urls = [["/", ""], ["/articles/", articles[0]?.date || ""], ["/archive/", past[0]?.date || ""], ["/about.html", ""], ["/privacy.html", ""], ["/contact.html", ""], ...articles.map(a => [`/articles/${a.slug}.html`, a.date])];
 await writeFile("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([p, d]) => `<url><loc>${SITE}${p}</loc>${d ? `<lastmod>${d}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 await writeFile("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 
