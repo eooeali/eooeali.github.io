@@ -36,6 +36,8 @@ a{color:var(--coral-dark)}
 strong{font-weight:800}
 .del{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer}
 .adm{margin:16px 0 0}
+.navs{display:flex;gap:6px}
+.del{text-decoration:none}
 .info{width:100%;border-collapse:collapse;margin:0 0 24px}
 .info th,.info td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;font-size:14px;vertical-align:top}
 .info th{width:7em;color:var(--muted);font-weight:700}
@@ -72,7 +74,7 @@ article{display:flow-root}
 </style>
 </head>
 <body>
-<header class="hd"><a class="brand" href="/">ありりあ闇鍋眉唾質問箱</a><a class="nav" href="/articles/">記事一覧</a></header>
+<header class="hd"><a class="brand" href="/">ありりあ闇鍋眉唾質問箱</a><span class="navs"><a class="nav" href="/articles/">記事</a><a class="nav" href="/archive/">過去記事</a></span></header>
 <main>
 <h1>お問い合わせ</h1>
 <p>当サイトへのお問い合わせは、X（旧Twitter）の <a href="https://x.com/ariria_f" target="_blank" rel="noopener">@ariria_f</a> へ、DM またはリプライでお願いします。</p>
@@ -80,14 +82,14 @@ article{display:flow-root}
 <ul>
 <li>サイトの内容や、表示の不具合について</li>
 <li>コメントや質問の、削除のご依頼</li>
-<li>個人情報の開示(然るべき機関による依頼のみ）・削除のご依頼</li>
+<li>個人情報の開示・削除のご依頼</li>
 <li>その他、運営者への連絡</li>
 </ul>
 <p>お返事には、お時間をいただくことがあります。</p>
 <h2>質問を送りたいとき</h2>
 <p>ありりあへの質問は、<a href="https://x.com/ariria_f?s=11" target="_blank" rel="noopener">質問箱</a>から送れます。</p>
 </main>
-<footer class="ft"><a href="/">質問箱にもどる</a> ・ <a href="/articles/">記事一覧</a><br><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></footer>
+<footer class="ft"><a href="/">質問箱にもどる</a> ・ <a href="/articles/">記事一覧</a> ・ <a href="/archive/">過去記事</a><br><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></footer>
 <script>
 (function () {
   if (!Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) return;
@@ -97,6 +99,7 @@ article{display:flow-root}
     var sb = supabase.createClient("https://euhrffnnuftzxvrazlhp.supabase.co", "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_");
     sb.auth.getSession().then(function (r) {
       if (!r.data.session) return;
+      document.querySelectorAll("[data-edit-article]").forEach(function (a) { a.hidden = false; });
       document.querySelectorAll("[data-del-article]").forEach(function (b) {
         b.hidden = false;
         b.addEventListener("click", function () {

@@ -36,6 +36,8 @@ a{color:var(--coral-dark)}
 strong{font-weight:800}
 .del{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer}
 .adm{margin:16px 0 0}
+.navs{display:flex;gap:6px}
+.del{text-decoration:none}
 .info{width:100%;border-collapse:collapse;margin:0 0 24px}
 .info th,.info td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;font-size:14px;vertical-align:top}
 .info th{width:7em;color:var(--muted);font-weight:700}
@@ -72,11 +74,11 @@ article{display:flow-root}
 </style>
 </head>
 <body>
-<header class="hd"><a class="brand" href="/">ありりあ闇鍋眉唾質問箱</a><a class="nav" href="/articles/">記事一覧</a></header>
+<header class="hd"><a class="brand" href="/">ありりあ闇鍋眉唾質問箱</a><span class="navs"><a class="nav" href="/articles/">記事</a><a class="nav" href="/archive/">過去記事</a></span></header>
 <main>
-<h1>記事一覧</h1><p class="date">質問をお題にした記事です。</p><p>記事は準備中です。</p>
+<h1>記事一覧</h1><p class="date">ありりあの記事の一覧です。</p><p>まだ記事はありません。</p><p class="back"><a href="/archive/">📚 過去記事一覧はこちら</a></p>
 </main>
-<footer class="ft"><a href="/">質問箱にもどる</a> ・ <a href="/articles/">記事一覧</a><br><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></footer>
+<footer class="ft"><a href="/">質問箱にもどる</a> ・ <a href="/articles/">記事一覧</a> ・ <a href="/archive/">過去記事</a><br><a href="/about.html">運営者情報</a> ・ <a href="/privacy.html">プライバシーポリシー</a> ・ <a href="/contact.html">お問い合わせ</a></footer>
 <script>
 (function () {
   if (!Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) return;
@@ -86,6 +88,7 @@ article{display:flow-root}
     var sb = supabase.createClient("https://euhrffnnuftzxvrazlhp.supabase.co", "sb_publishable_hMoYNKUVaLTJkqQCGgLSfg_ejvAUS7_");
     sb.auth.getSession().then(function (r) {
       if (!r.data.session) return;
+      document.querySelectorAll("[data-edit-article]").forEach(function (a) { a.hidden = false; });
       document.querySelectorAll("[data-del-article]").forEach(function (b) {
         b.hidden = false;
         b.addEventListener("click", function () {
